@@ -76,6 +76,8 @@ Si prefieres que el volumen ya venga definido en el repositorio:
 7. **Deploy**
 
 > Con Docker Compose el volumen `menti_instance` ya está declarado. No necesitas configurar Storages manualmente, salvo que quieras un bind mount al host.
+>
+> **Importante:** no agregues `ports:` en `docker-compose.yml`. Coolify enruta el tráfico con su proxy interno; publicar el puerto 8000 en el host provoca el error `port is already allocated`.
 
 ---
 
@@ -100,7 +102,7 @@ Si prefieres que el volumen ya venga definido en el repositorio:
 
 ```powershell
 cd "ruta\al\proyecto\menti2026"
-docker compose up --build
+docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
 ```
 
-Abre http://localhost:8000 (si expones el puerto, agrega `ports: ["8000:8000"]` temporalmente en `docker-compose.yml` para prueba local).
+Abre http://localhost:8000
