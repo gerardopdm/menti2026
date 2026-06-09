@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}Votar — {{ survey.title }} | menti2026{% endblock %}
+
+{% block content %}
+<div class="vote-page" x-data="voteUI({{ 'true' if question.type == 'multiple_choice' else 'false' }})" x-init="startPolling()">
+    <div class="vote-card">
+        <!-- Live Header -->
+        <div class="vote-live-strip">
+            <div class="vote-live-badge">
+                <span class="vote-live-dot"></span>
+                EN VIVO
+            </div>
+            <span class="vote-survey-name">{{ survey.title }}</span>
+        </div>
+
+        <!-- Question -->
+        <div class="vote-question-area">
+            <h1 class="vote-question-text">{{ question.text }}</h1>
+        </div>
+
+        <!-- Options -->
+        <form action="{{ url_for('main.submit_vote', survey_id=survey.id) }}" method="POST"
+              class="vote-form" @submit="submitted = true">
+            <div class="vote-options">
+                {% for option in question.options %}
+                <label class="vote-option"
+                       :class="{ 'vote-option--active': isActive('{{ option }}') }">
+                    {% if question.type == 'single_choice' %}
+                    <input type="radio" name="option" value="{{ option }}" class="sr-only"
+                           x-model="selected">
+                    {% else %}
+                    <input type="checkbox" name="options" value="{{ option }}" class="sr-only"
+                           x-model="selected">
+                    {% endif %}
+                    <span class="vote-option__letter">{{ ['A','B','C','D','E','F','G','H'][loop.index0] }}</span>
+                    <span class="vote-option__text">{{ option }}</span>
+                    <span class="vote-option__check">
+                        <i class="fa-solid fa-check"></i>
+                    </span>
+                </label>
+                {% endfor %}
+            </div>
+
+            <button type="submit" class="vote-submit-btn" :class="{ 'pulse-ready': canSubmit }"
+                    :disabled="!canSubmit || submitted">
+                <span x-show="!submitted">
+                    <i class="fa-solid fa-paper-plane"></i> Enviar Voto
+                </span>
+                <span x-show="submitted" x-cloak>
+                    <i class="fa-solid fa-spinner fa-spin"></i> Enviando...
+                </span>
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function voteUI(isMultiple) {
+    return {
+        selected: isMultiple ? [] : '',
+        submitted: false,
+        isActive(option) {
+            return isMultiple ? this.selected.includes(option) : this.selected === option;
+        },
+        get canSubmit() {
+            return isMultiple ? this.selected.length > 0 : this.selected !== '';
+        },
+        startPolling() {
+            const currentQId = '{{ question.id }}';
+            setInterval(() => {
+                fetch('/live/{{ survey.id }}/status')
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.status === 'closed') {
+                            window.location.reload();
+                        }
+                        if (data.active_question_id && data.active_question_id !== currentQId) {
+                            window.location.reload();
+                        }
+                    });
+            }, 2000);
+        }
+    }
+}
+</script>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .vote-page {
+        min-height: 80vh; display: flex; align-items: center; justify-content: center;
+        padding: 1rem;
+    }
+    .vote-card {
+        max-width: 480px; width: 100%;
+        background: white; border-radius: 1.25rem;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.10), 0 1px 3px rgba(0,0,0,0.08);
+        overflow: hidden;
+    }
+    /* Live Strip */
+    .vote-live-strip {
+        display: flex; align-items: center; gap: 0.75rem;
+        padding: 0.75rem 1.25rem;
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    }
+    .vote-live-badge {
+        display: inline-flex; align-items: center; gap: 0.35rem;
+        background: #dc2626; color: white;
+        padding: 0.2rem 0.6rem; border-radius: 9999px;
+        font-size: 0.65rem; font-weight: 800;
+        letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    .vote-live-dot {
+        width: 5px; height: 5px; border-radius: 50%;
+        background: white; animation: blink 1s infinite;
+    }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .vote-survey-name {
+        font-size: 0.8rem; color: #94a3b8; font-weight: 500;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    /* Question */
+    .vote-question-area { padding: 1.5rem 1.5rem 0.5rem; }
+    .vote-question-text {
+        font-size: 1.3rem; font-weight: 800; color: #0f172a;
+        line-height: 1.35; letter-spacing: -0.01em;
+    }
+    /* Form */
+    .vote-form { padding: 0.75rem 1.5rem 1.5rem; }
+    .vote-options { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+    .vote-option {
+        display: flex; align-items: center; gap: 0.75rem;
+        padding: 0.85rem 1rem; border-radius: 0.75rem;
+        border: 2px solid #e2e8f0; cursor: pointer;
+        transition: all 250ms cubic-bezier(0.4, 0, 0.2, 1);
+        background: white;
+    }
+    .vote-option:hover {
+        border-color: #38bdf8; background: #f0f9ff;
+        transform: translateX(4px);
+    }
+    .vote-option--active {
+        border-color: #0ea5e9 !important;
+        background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%) !important;
+        box-shadow: 0 0 0 3px rgba(14,165,233,0.15);
+        transform: translateX(4px);
+    }
+    .vote-option__letter {
+        width: 32px; height: 32px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+        border-radius: 0.5rem; background: #f1f5f9;
+        font-weight: 800; font-size: 0.8rem; color: #64748b;
+        transition: all 250ms;
+    }
+    .vote-option--active .vote-option__letter {
+        background: #0ea5e9; color: white;
+    }
+    .vote-option__text {
+        flex: 1; font-weight: 600; font-size: 0.95rem; color: #334155;
+    }
+    .vote-option__check {
+        width: 24px; height: 24px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+        border-radius: 50%; border: 2px solid #e2e8f0;
+        color: transparent; font-size: 0.65rem;
+        transition: all 250ms;
+    }
+    .vote-option--active .vote-option__check {
+        border-color: #0ea5e9; background: #0ea5e9; color: white;
+    }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+    /* Submit */
+    .vote-submit-btn {
+        display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+        width: 100%; padding: 1rem; border: none; border-radius: 0.75rem;
+        background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+        color: white; font-weight: 700; font-size: 1rem;
+        cursor: pointer; transition: all 300ms;
+        box-shadow: 0 4px 15px rgba(14,165,233,0.3);
+    }
+    .vote-submit-btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(14,165,233,0.4);
+    }
+    .vote-submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .pulse-ready {
+        animation: pulseBtn 2s ease-in-out infinite;
+    }
+    @keyframes pulseBtn {
+        0%, 100% { box-shadow: 0 4px 15px rgba(14,165,233,0.3); }
+        50% { box-shadow: 0 4px 25px rgba(14,165,233,0.5); }
+    }
+    [x-cloak] { display: none !important; }
+</style>
+{% endblock %}

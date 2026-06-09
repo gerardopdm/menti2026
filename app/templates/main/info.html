@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Información del Participante - menti2026{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto mt-12 px-4" style="font-family: 'Inter', sans-serif;">
+    <div class="card shadow-lg bg-white rounded-2xl p-8 border border-slate-100" style="border-radius: 1.5rem; background: white; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1);">
+        <div class="text-center mb-8">
+            <div class="w-16 h-16 bg-sky-100 text-sky-600 rounded-full flex items-center justify-center mx-auto mb-4" style="width: 64px; height: 64px; background: #e0f2fe; color: #0284c7; border-radius: 9999px; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem;">
+                <i class="fa-solid fa-user-tag text-2xl" style="font-size: 1.5rem;"></i>
+            </div>
+            <h2 class="text-2xl font-extrabold text-slate-800 mb-2" style="font-size: 1.5rem; font-weight: 800; color: #1e293b; margin-bottom: 0.5rem;">¡Bienvenido!</h2>
+            <p class="text-slate-500" style="color: #64748b; font-size: 0.95rem;">Esta encuesta requiere que ingreses tu nombre y el de tu empresa para participar.</p>
+        </div>
+
+        <form action="{{ url_for('main.participant_info', survey_id=survey.id) }}" method="POST" class="space-y-6" style="display: flex; flex-direction: column; gap: 1.5rem;">
+            <div>
+                <label for="name" class="block text-sm font-semibold text-slate-700 mb-2" style="display: block; font-weight: 600; font-size: 0.875rem; color: #334155; margin-bottom: 0.5rem;">Tu nombre completo</label>
+                <div class="relative" style="position: relative;">
+                    <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400" style="position: absolute; left: 1rem; top: 0; bottom: 0; display: flex; align-items: center; color: #94a3b8;">
+                        <i class="fa-solid fa-user"></i>
+                    </span>
+                    <input type="text" name="name" id="name" 
+                           class="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition-all outline-none" 
+                           placeholder="Ej. Juan Pérez" required autofocus
+                           style="width: 100%; border-radius: 0.75rem; border: 1.5px solid #e2e8f0; padding: 0.75rem 1rem 0.75rem 2.75rem; outline: none; transition: all 0.2s;">
+                </div>
+            </div>
+
+            <div>
+                <label for="company" class="block text-sm font-semibold text-slate-700 mb-2" style="display: block; font-weight: 600; font-size: 0.875rem; color: #334155; margin-bottom: 0.5rem;">Nombre de tu empresa</label>
+                <div class="relative" style="position: relative;">
+                    <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400" style="position: absolute; left: 1rem; top: 0; bottom: 0; display: flex; align-items: center; color: #94a3b8;">
+                        <i class="fa-solid fa-building"></i>
+                    </span>
+                    <input type="text" name="company" id="company" 
+                           class="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition-all outline-none" 
+                           placeholder="Ej. Acme Corp" required
+                           style="width: 100%; border-radius: 0.75rem; border: 1.5px solid #e2e8f0; padding: 0.75rem 1rem 0.75rem 2.75rem; outline: none; transition: all 0.2s;">
+                </div>
+            </div>
+            
+            <button type="submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-4 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
+                    style="width: 100%; background: #0284c7; color: white; font-weight: 700; padding: 1rem; border-radius: 0.75rem; border: none; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 0.5rem;">
+                Continuar a la Encuesta <i class="fa-solid fa-arrow-right"></i>
+            </button>
+        </form>
+    </div>
+
+    <div class="text-center mt-8" style="text-align: center; margin-top: 2rem;">
+        <p class="text-slate-400 text-sm" style="color: #94a3b8; font-size: 0.875rem;">
+            Participando en: <span class="font-semibold text-slate-600" style="font-weight: 600; color: #475569;">{{ survey.title }}</span>
+        </p>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    input:focus { border-color: #0284c7 !important; box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.1); }
+    button:hover { background: #0369a1 !important; transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+</style>
+{% endblock %}

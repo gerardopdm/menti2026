@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Respuestas: {{ participant_name }} | menti2026{% endblock %}
+
+{% block content %}
+<div class="results-container">
+    <div class="results-header">
+        <div class="flex items-center gap-4">
+            <a href="{{ url_for('admin.survey_participants', survey_id=survey.id) }}" class="back-link-btn">
+                <i class="fa-solid fa-arrow-left"></i>
+            </a>
+            <div>
+                <h1 class="text-3xl font-bold text-slate-800">Respuestas de {{ participant_name }}</h1>
+                <p class="text-slate-500 mt-1">
+                    Empresa: <strong>{{ participant_company }}</strong> &nbsp;|&nbsp; 
+                    Encuesta: <strong>{{ survey.title }}</strong>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="results-grid">
+        {% for q in questions %}
+        <div class="results-item card">
+            <div class="results-item__info">
+                <div class="flex gap-3 items-start mb-6">
+                    <span class="q-number">{{ loop.index }}</span>
+                    <h2 class="text-xl font-bold text-slate-800">{{ q.text }}</h2>
+                </div>
+                
+                <div class="options-list">
+                    {% set selected_opts = participant_responses.get(q.id, []) %}
+                    
+                    {% for opt in q.options %}
+                    <div class="option-item {{ 'option-item--selected' if opt in selected_opts else '' }}">
+                        <div class="option-marker">
+                            {% if opt in selected_opts %}
+                            <i class="fa-solid fa-circle-check"></i>
+                            {% else %}
+                            <i class="fa-regular fa-circle"></i>
+                            {% endif %}
+                        </div>
+                        <span class="option-text font-medium">{{ opt }}</span>
+                    </div>
+                    {% endfor %}
+                    
+                    {% if not selected_opts %}
+                    <div class="text-slate-400 italic py-4">
+                        El participante no respondió a esta pregunta.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .results-container { padding: 1rem 0 3rem; }
+    .results-header { margin-bottom: 2.5rem; }
+    
+    .back-link-btn {
+        width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+        background: white; border: 1px solid #e2e8f0; border-radius: 50%;
+        color: #64748b; text-decoration: none; transition: all 200ms;
+    }
+    .back-link-btn:hover { background: #f8fafc; color: #0284c7; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+
+    .results-grid { display: flex; flex-direction: column; gap: 1.5rem; }
+    
+    .results-item { padding: 1.5rem 2rem; border-left: 4px solid #e2e8f0; }
+    .results-item:has(.option-item--selected) { border-left-color: #0ea5e9; }
+    
+    .q-number {
+        width: 32px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+        background: #0ea5e9; color: white; border-radius: 50%; font-weight: 700; font-size: 0.85rem;
+    }
+
+    .options-list { display: flex; flex-direction: column; gap: 0.75rem; }
+    .option-item {
+        display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem;
+        border: 1px solid #e2e8f0; border-radius: 0.75rem; background: #f8fafc;
+        transition: all 200ms;
+    }
+    .option-item--selected {
+        background: #f0f9ff; border-color: #0ea5e9; color: #0369a1;
+        box-shadow: 0 1px 2px rgba(14, 165, 233, 0.05);
+    }
+    .option-marker { font-size: 1.25rem; flex-shrink: 0; }
+    .option-item--selected .option-marker { color: #0ea5e9; }
+    .option-marker i { display: block; }
+</style>
+{% endblock %}

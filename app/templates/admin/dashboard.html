@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}Panel de Control - menti2026{% endblock %}
+
+{% block content %}
+<div class="dash-header">
+    <h2 class="dash-title">Mis Encuestas</h2>
+    <a href="{{ url_for('admin.create') }}" class="dash-btn-new">
+        <i class="fa-solid fa-plus"></i>
+        Nueva Encuesta
+    </a>
+</div>
+
+{% if surveys %}
+<div class="dash-grid">
+    {% for survey in surveys %}
+    <div class="dash-card">
+        <div class="dash-card__top">
+            <h3 class="dash-card__title">{{ survey.title }}</h3>
+            <span class="dash-badge {{ 'dash-badge--active' if survey.status == 'active' else 'dash-badge--closed' if survey.status == 'closed' else 'dash-badge--draft' }}">
+                <span class="dash-badge__dot"></span>
+                {{ 'Activa' if survey.status == 'active' else 'Cerrada' if survey.status == 'closed' else 'Borrador' }}
+            </span>
+        </div>
+
+        <p class="dash-card__date">
+            <i class="fa-regular fa-calendar"></i>
+            {{ survey.created_at.strftime('%d de %B, %Y') if survey.created_at else 'Reciente' }}
+        </p>
+
+        <div class="dash-card__code-box">
+            <span class="dash-card__code-label">Código de Acceso</span>
+            <span class="dash-card__code-value">{{ survey.access_code }}</span>
+        </div>
+
+        <div class="dash-card__actions">
+            <a href="{{ url_for('admin.survey_results', survey_id=survey.id) }}" class="dash-btn dash-btn--results">
+                <i class="fa-solid fa-chart-column"></i>
+                Resultados
+            </a>
+            <a href="{{ url_for('admin.edit', survey_id=survey.id) }}" class="dash-btn dash-btn--edit">
+                <i class="fa-solid fa-pen-to-square"></i>
+                Editar
+            </a>
+        </div>
+        <a href="{{ url_for('admin.present', survey_id=survey.id) }}" class="dash-btn-present">
+            <i class="fa-solid fa-play"></i>
+            Iniciar Presentación
+        </a>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="dash-empty">
+    <div class="dash-empty__icon">
+        <i class="fa-solid fa-folder-open"></i>
+    </div>
+    <h3 class="dash-empty__title">No tienes encuestas aún</h3>
+    <p class="dash-empty__text">Comienza creando tu primera encuesta interactiva.</p>
+    <a href="{{ url_for('admin.create') }}" class="dash-btn-new">
+        Crear mi primera encuesta
+    </a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ─── DASHBOARD HEADER ─── */
+    .dash-header {
+        display: flex; justify-content: space-between; align-items: center;
+        margin-bottom: 2rem;
+    }
+    .dash-title {
+        font-size: 1.75rem; font-weight: 800; color: #0f172a;
+        letter-spacing: -0.025em;
+    }
+    .dash-btn-new {
+        display: inline-flex; align-items: center; gap: 0.5rem;
+        padding: 0.7rem 1.4rem; background: linear-gradient(135deg, #0ea5e9, #0284c7);
+        color: white; font-weight: 700; font-size: 0.9rem; border-radius: 0.6rem;
+        text-decoration: none; border: none; cursor: pointer; transition: all 250ms;
+        box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35);
+    }
+    .dash-btn-new:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(14, 165, 233, 0.45);
+    }
+
+    /* ─── GRID ─── */
+    .dash-grid {
+        display: grid; grid-template-columns: repeat(1, 1fr); gap: 1.5rem;
+    }
+    @media (min-width: 768px)  { .dash-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 1200px) { .dash-grid { grid-template-columns: repeat(3, 1fr); } }
+
+    /* ─── CARD ─── */
+    .dash-card {
+        background: white; border: 1px solid #e2e8f0; border-radius: 1rem;
+        padding: 1.5rem; transition: all 300ms; position: relative; overflow: hidden;
+    }
+    .dash-card::before {
+        content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+        background: linear-gradient(90deg, #0ea5e9, #06b6d4);
+    }
+    .dash-card:hover {
+        border-color: #bae6fd;
+        box-shadow: 0 8px 30px rgba(14, 165, 233, 0.12);
+        transform: translateY(-3px);
+    }
+
+    .dash-card__top {
+        display: flex; justify-content: space-between; align-items: flex-start;
+        margin-bottom: 0.75rem;
+    }
+    .dash-card__title {
+        font-size: 1.15rem; font-weight: 700; color: #0f172a;
+        line-height: 1.3; flex: 1; margin-right: 0.75rem;
+    }
+
+    /* ─── BADGES ─── */
+    .dash-badge {
+        display: inline-flex; align-items: center; gap: 0.35rem;
+        padding: 0.25rem 0.7rem; border-radius: 9999px;
+        font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+        flex-shrink: 0;
+    }
+    .dash-badge__dot { width: 6px; height: 6px; border-radius: 50%; }
+    .dash-badge--active { background: #ecfdf5; color: #059669; }
+    .dash-badge--active .dash-badge__dot { background: #10b981; box-shadow: 0 0 6px #10b981; }
+    .dash-badge--closed { background: #fef2f2; color: #dc2626; }
+    .dash-badge--closed .dash-badge__dot { background: #ef4444; }
+    .dash-badge--draft  { background: #f0f9ff; color: #0284c7; }
+    .dash-badge--draft .dash-badge__dot  { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
+
+    /* ─── DATE ─── */
+    .dash-card__date {
+        display: flex; align-items: center; gap: 0.4rem;
+        font-size: 0.8rem; color: #94a3b8; margin-bottom: 1rem;
+    }
+
+    /* ─── CODE BOX ─── */
+    .dash-card__code-box {
+        display: flex; justify-content: space-between; align-items: center;
+        background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0.6rem;
+        padding: 0.7rem 1rem; margin-bottom: 1.25rem;
+    }
+    .dash-card__code-label {
+        font-size: 0.68rem; font-weight: 700; color: #94a3b8;
+        text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    .dash-card__code-value {
+        font-family: 'JetBrains Mono', 'Fira Code', monospace;
+        font-size: 1.3rem; font-weight: 800; color: #0f172a;
+        letter-spacing: 0.15em;
+    }
+
+    /* ─── ACTION BUTTONS ─── */
+    .dash-card__actions {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem;
+        margin-bottom: 0.6rem;
+    }
+    .dash-btn {
+        display: flex; align-items: center; justify-content: center; gap: 0.45rem;
+        padding: 0.6rem 0.75rem; border-radius: 0.5rem;
+        font-size: 0.82rem; font-weight: 600; text-decoration: none;
+        transition: all 200ms; cursor: pointer; border: none;
+    }
+    .dash-btn--results {
+        background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd;
+    }
+    .dash-btn--results:hover {
+        background: #e0f2fe; color: #0369a1;
+        box-shadow: 0 2px 8px rgba(14, 165, 233, 0.15);
+    }
+    .dash-btn--edit {
+        background: #f8fafc; color: #475569; border: 1px solid #e2e8f0;
+    }
+    .dash-btn--edit:hover {
+        background: #f1f5f9; color: #334155;
+        box-shadow: 0 2px 8px rgba(100, 116, 139, 0.1);
+    }
+
+    .dash-btn-present {
+        display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+        width: 100%; padding: 0.7rem; border-radius: 0.5rem;
+        background: linear-gradient(135deg, #0ea5e9, #0284c7);
+        color: white; font-weight: 700; font-size: 0.85rem;
+        text-decoration: none; transition: all 250ms;
+        box-shadow: 0 2px 10px rgba(14, 165, 233, 0.25);
+    }
+    .dash-btn-present:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 16px rgba(14, 165, 233, 0.4);
+    }
+    .dash-btn-present i { font-size: 0.75rem; }
+
+    /* ─── EMPTY STATE ─── */
+    .dash-empty {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        text-align: center; padding: 4rem 2rem;
+        border: 2px dashed #cbd5e1; border-radius: 1rem;
+        background: rgba(248, 250, 252, 0.5);
+    }
+    .dash-empty__icon {
+        width: 5rem; height: 5rem; display: flex; align-items: center; justify-content: center;
+        background: white; border-radius: 50%; margin-bottom: 1.5rem;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+    }
+    .dash-empty__icon i { font-size: 1.75rem; color: #cbd5e1; }
+    .dash-empty__title { font-size: 1.25rem; font-weight: 700; color: #0f172a; margin-bottom: 0.5rem; }
+    .dash-empty__text { font-size: 0.9rem; color: #64748b; margin-bottom: 2rem; }
+</style>
+{% endblock %}
+

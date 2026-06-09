@@ -1,0 +1,850 @@
+{% extends "base.html" %}
+
+{% block title %}{{ survey.title }} — Editar | menti2026{% endblock %}
+
+{% block content %}
+<div x-data="questionManager()">
+
+    <!-- ─── HERO HEADER ─── -->
+    <div class="edit-hero">
+        <div class="edit-hero__nav">
+            <a href="{{ url_for('admin.dashboard') }}" class="edit-back-link">
+                <i class="fa-solid fa-arrow-left"></i>
+                <span>Volver al Panel</span>
+            </a>
+        </div>
+
+        <div class="edit-hero__body">
+            <div class="edit-hero__info">
+                <h1 class="edit-hero__title">{{ survey.title }}</h1>
+                <div class="edit-hero__meta">
+                    <span class="edit-code-badge">
+                        <i class="fa-solid fa-link"></i>
+                        {{ survey.access_code }}
+                    </span>
+                    <span class="edit-status-badge edit-status-badge--draft">
+                        <span class="edit-status-dot"></span>
+                        Borrador
+                    </span>
+                    <span class="edit-meta-text">
+                        <i class="fa-regular fa-circle-question"></i>
+                        {{ questions | length }} pregunta{{ 's' if questions | length != 1 else '' }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="edit-hero__actions">
+                <button @click="openSettingsModal()" type="button" class="edit-btn-icon" title="Ajustes de encuesta" style="background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.2); color: white;">
+                    <i class="fa-solid fa-gear"></i>
+                </button>
+                <form action="{{ url_for('admin.delete', survey_id=survey.id) }}" method="POST"
+                      onsubmit="return confirm('¿Estás seguro de eliminar esta encuesta? Esta acción no se puede deshacer.');"
+                      style="display:inline;">
+                    <button type="submit" class="edit-btn-icon edit-btn-icon--danger" title="Eliminar encuesta">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </form>
+                <a href="{{ url_for('admin.survey_results', survey_id=survey.id) }}" class="edit-btn-present" style="background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.2);">
+                    <i class="fa-solid fa-chart-column"></i>
+                    Ver Resultados
+                </a>
+                <a href="{{ url_for('admin.present', survey_id=survey.id) }}" class="edit-btn-present">
+                    <i class="fa-solid fa-play"></i>
+                    Iniciar Presentación
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── MAIN CONTENT GRID ─── -->
+    <div class="edit-grid">
+
+        <!-- Column: Questions -->
+        <div class="edit-grid__main">
+            <div class="edit-section-header">
+                <div>
+                    <h2 class="edit-section-title">
+                        <i class="fa-solid fa-list-check"></i>
+                        Preguntas
+                    </h2>
+                    <p class="edit-section-subtitle">Arrastra para reordenar. Haz clic en el ícono para editar.</p>
+                </div>
+                <button @click="openAddModal()" type="button" class="edit-btn-add">
+                    <i class="fa-solid fa-plus"></i>
+                    Añadir Pregunta
+                </button>
+            </div>
+
+            {% if questions %}
+                <div class="edit-question-list" id="question-sortable">
+                    {% for question in questions %}
+                    <div class="edit-question-card" data-id="{{ question.id }}">
+                        <div class="edit-question-handle" title="Arrastrar para reordenar">
+                            <i class="fa-solid fa-grip-vertical"></i>
+                        </div>
+                        <div class="edit-question-order">{{ loop.index }}</div>
+                        <div class="edit-question-body">
+                            <h4 class="edit-question-text">{{ question.text }}</h4>
+                            <div class="edit-question-tags">
+                                <span class="edit-tag">
+                                    <i class="fa-solid fa-{{ 'circle-dot' if question.type == 'single_choice' else 'list-check' }}"></i>
+                                    {{ 'Opción Única' if question.type == 'single_choice' else 'Opción Múltiple' }}
+                                </span>
+                                <span class="edit-tag edit-tag--chart">
+                                    <i class="fa-solid fa-chart-{{ 'pie' if question.chart_type == 'pie' else 'bar' }}"></i>
+                                    {{ question.chart_type | replace('_', ' ') | title if question.chart_type else 'N/A' }}
+                                </span>
+                                {% if question.options %}
+                                <span class="edit-tag edit-tag--count">
+                                    {{ question.options | length }} opciones
+                                </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="edit-question-actions">
+                            <button type="button" class="edit-btn-icon edit-btn-icon--subtle"
+                                    title="Editar pregunta"
+                                    @click="openEditModal('{{ question.id }}', '{{ question.text | e }}', '{{ question.type }}', '{{ question.chart_type }}', '{{ question.options | join(', ') | e }}')">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <form action="{{ url_for('admin.delete_question', survey_id=survey.id, question_id=question.id) }}"
+                                  method="POST" style="display:inline;"
+                                  onsubmit="return confirm('¿Eliminar esta pregunta?');">
+                                <button type="submit" class="edit-btn-icon edit-btn-icon--subtle-danger" title="Eliminar pregunta">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="edit-empty-state" @click="openAddModal()" style="cursor:pointer;">
+                    <div class="edit-empty-icon">
+                        <i class="fa-solid fa-layer-group"></i>
+                    </div>
+                    <h3>No has añadido preguntas aún</h3>
+                    <p>Haz clic aquí o en <strong>«Añadir Pregunta»</strong> para crear la primera.</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Column: Sidebar -->
+        <div class="edit-grid__sidebar">
+            <div class="edit-sidebar-card edit-sidebar-card--code">
+                <div class="edit-sidebar-card__header">
+                    <i class="fa-solid fa-qrcode"></i>
+                    <span>Código de Acceso</span>
+                </div>
+                <div class="edit-code-display">{{ survey.access_code }}</div>
+                <p class="edit-code-hint">Los participantes ingresarán este código para unirse.</p>
+            </div>
+            <div class="edit-sidebar-card">
+                <div class="edit-sidebar-card__header">
+                    <i class="fa-solid fa-gear"></i>
+                    <span>Configuración</span>
+                </div>
+                <div class="edit-sidebar-card__body">
+                    <div class="edit-config-row">
+                        <span class="edit-config-label">Estado</span>
+                        <div class="edit-config-value">
+                            <span class="edit-status-badge edit-status-badge--draft">
+                                <span class="edit-status-dot"></span>
+                                Borrador
+                            </span>
+                        </div>
+                    </div>
+                    <div class="edit-config-row">
+                        <span class="edit-config-label">Requiere info</span>
+                        <div class="edit-config-value">
+                            <form action="{{ url_for('admin.toggle_info', survey_id=survey.id) }}" method="POST">
+                                <button type="submit" class="toggle-switch {{ 'active' if survey.require_participant_info else '' }}">
+                                    <span class="toggle-knob"></span>
+                                    <span class="toggle-text">{{ 'Sí' if survey.require_participant_info else 'No' }}</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="edit-sidebar-note">
+                    <i class="fa-solid fa-eye-slash"></i>
+                    La encuesta es invisible para los participantes hasta que inicies la presentación.
+                </div>
+            </div>
+
+            <div class="edit-sidebar-card edit-sidebar-card--danger">
+                <div class="edit-sidebar-card__header">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <span>Zona de Peligro</span>
+                </div>
+                <div class="edit-sidebar-card__body">
+                    <button @click="showClearModal = true" type="button" class="btn-clear-responses">
+                        <i class="fa-solid fa-eraser"></i>
+                        Eliminar Respuestas
+                    </button>
+                    <p class="edit-sidebar-small-text">Borra todas las votaciones actuales para reiniciar la encuesta.</p>
+                </div>
+            </div>
+            <div class="edit-sidebar-card">
+                <div class="edit-sidebar-card__header">
+                    <i class="fa-solid fa-chart-simple"></i>
+                    <span>Resumen Rápido</span>
+                </div>
+                <div class="edit-stats-grid">
+                    <div class="edit-stat">
+                        <span class="edit-stat__number">{{ questions | length }}</span>
+                        <span class="edit-stat__label">Preguntas</span>
+                    </div>
+                    <div class="edit-stat">
+                        <span class="edit-stat__number">{{ response_count }}</span>
+                        <span class="edit-stat__label">Respuestas</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── MODAL: Add / Edit Question ─── -->
+    <div x-show="showModal" class="edit-modal-overlay" x-cloak
+         x-transition:enter="ease-out duration-300"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         @keydown.escape.window="showModal = false">
+
+        <div class="edit-modal-panel"
+             @click.away="showModal = false"
+             x-show="showModal"
+             x-transition:enter="ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-4 scale-95"
+             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+             x-transition:leave="ease-in duration-200"
+             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+             x-transition:leave-end="opacity-0 translate-y-4 scale-95">
+
+            <div class="edit-modal-header">
+                <div>
+                    <h3 class="edit-modal-title" x-text="isEditing ? 'Editar Pregunta' : 'Nueva Pregunta'"></h3>
+                    <p class="edit-modal-subtitle" x-text="isEditing ? 'Modifica los datos de esta pregunta.' : 'Configura tu pregunta y las opciones de respuesta.'"></p>
+                </div>
+                <button type="button" @click="showModal = false" class="edit-modal-close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form :action="formAction" method="POST" class="edit-modal-form">
+                <div class="edit-form-group">
+                    <label class="edit-form-label">
+                        <i class="fa-solid fa-message"></i>
+                        Texto de la Pregunta
+                    </label>
+                    <input type="text" name="text" class="input-field" x-model="formData.text"
+                           placeholder="Ej: ¿Qué te pareció el evento?" required>
+                </div>
+
+                <div class="edit-form-row">
+                    <div class="edit-form-group">
+                        <label class="edit-form-label">
+                            <i class="fa-solid fa-circle-dot"></i>
+                            Tipo de respuesta
+                        </label>
+                        <select name="type" class="input-field" x-model="formData.type">
+                            <option value="single_choice">Opción Única</option>
+                            <option value="multiple_choice">Opción Múltiple</option>
+                        </select>
+                    </div>
+                    <div class="edit-form-group">
+                        <label class="edit-form-label">
+                            <i class="fa-solid fa-chart-pie"></i>
+                            Gráfica de resultados
+                        </label>
+                        <select name="chart_type" class="input-field" x-model="formData.chart_type">
+                            <option value="pie">Pastel (Pie)</option>
+                            <option value="bar_vertical">Barras Verticales</option>
+                            <option value="bar_horizontal">Barras Horizontales</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="edit-form-group">
+                    <label class="edit-form-label">
+                        <i class="fa-solid fa-list-ol"></i>
+                        Opciones de respuesta
+                        <span class="edit-form-hint">separadas por coma</span>
+                    </label>
+                    <textarea name="options" class="input-field" rows="3" x-model="formData.options"
+                              placeholder="Excelente, Bueno, Regular, Malo" required></textarea>
+                </div>
+
+                <div class="edit-modal-footer">
+                    <button type="button" @click="showModal = false" class="edit-btn-cancel">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="edit-btn-save">
+                        <i class="fa-solid fa-check"></i>
+                        <span x-text="isEditing ? 'Actualizar' : 'Guardar Pregunta'"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ─── MODAL: Clear Responses ─── -->
+    <div x-show="showClearModal" class="edit-modal-overlay" x-cloak
+         x-transition:enter="ease-out duration-300"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         @keydown.escape.window="showClearModal = false">
+
+        <div class="edit-modal-panel edit-modal-panel--small"
+             @click.away="showClearModal = false"
+             x-show="showClearModal"
+             x-transition:enter="ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-4 scale-95"
+             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+             x-transition:leave="ease-in duration-200"
+             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+             x-transition:leave-end="opacity-0 translate-y-4 scale-95">
+
+            <div class="edit-modal-header edit-modal-header--danger">
+                <div>
+                    <h3 class="edit-modal-title">¿Eliminar todas las respuestas?</h3>
+                    <p class="edit-modal-subtitle">Esta acción borrará todas las votaciones registradas hasta ahora y reseteará la encuesta.</p>
+                </div>
+            </div>
+
+            <div class="edit-modal-form text-center">
+                <div class="danger-icon-large">
+                    <i class="fa-solid fa-eraser"></i>
+                </div>
+                <p class="mb-4 text-slate-600">¿Estás seguro de que deseas reiniciar la encuesta? <strong>Esta acción no se puede deshacer.</strong></p>
+                
+                <div class="edit-modal-footer">
+                    <button type="button" @click="showClearModal = false" class="edit-btn-cancel">
+                        No, mantener respuestas
+                    </button>
+                    <form action="{{ url_for('admin.clear_responses', survey_id=survey.id) }}" method="POST">
+                        <button type="submit" class="edit-btn-save edit-btn-save--danger">
+                            <i class="fa-solid fa-trash-can"></i>
+                            Sí, eliminar todo
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── MODAL: Survey Settings ─── -->
+    <div x-show="showSettingsModal" class="edit-modal-overlay" x-cloak
+         x-transition:enter="ease-out duration-300"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         @keydown.escape.window="showSettingsModal = false">
+
+        <div class="edit-modal-panel"
+             @click.away="showSettingsModal = false"
+             x-show="showSettingsModal"
+             x-transition:enter="ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-4 scale-95"
+             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+             x-transition:leave="ease-in duration-200"
+             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+             x-transition:leave-end="opacity-0 translate-y-4 scale-95">
+
+            <div class="edit-modal-header">
+                <div>
+                    <h3 class="edit-modal-title">Ajustes de la Encuesta</h3>
+                    <p class="edit-modal-subtitle">Cambia el título y el código de acceso.</p>
+                </div>
+                <button type="button" @click="showSettingsModal = false" class="edit-modal-close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form action="{{ url_for('admin.update_survey_settings', survey_id=survey.id) }}" method="POST" class="edit-modal-form">
+                <div class="edit-form-group">
+                    <label class="edit-form-label">
+                        <i class="fa-solid fa-pen"></i>
+                        Título de la Encuesta
+                    </label>
+                    <input type="text" name="title" class="input-field" value="{{ survey.title }}" required>
+                </div>
+
+                <div class="edit-form-group">
+                    <label class="edit-form-label">
+                        <i class="fa-solid fa-hashtag"></i>
+                        Código de Acceso
+                        <span class="edit-form-hint">(Solo números)</span>
+                    </label>
+                    <input type="text" name="access_code" class="input-field" value="{{ survey.access_code }}" 
+                           pattern="[0-9]*" inputmode="numeric" required>
+                </div>
+
+                <div class="edit-modal-footer">
+                    <button type="button" @click="showSettingsModal = false" class="edit-btn-cancel">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="edit-btn-save">
+                        <i class="fa-solid fa-check"></i>
+                        Guardar Cambios
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Reorder Toast -->
+    <div x-show="reorderToast" x-cloak
+         x-transition:enter="ease-out duration-300"
+         x-transition:enter-start="opacity-0 translate-y-2"
+         x-transition:enter-end="opacity-100 translate-y-0"
+         x-transition:leave="ease-in duration-200"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         class="edit-toast">
+        <i class="fa-solid fa-arrows-up-down"></i>
+        <span>Orden actualizado</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- SortableJS for drag-and-drop -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+<script>
+function questionManager() {
+    return {
+        showModal: false,
+        showClearModal: false,
+        showSettingsModal: false,
+        isEditing: false,
+        editingId: null,
+        reorderToast: false,
+        formData: {
+            text: '',
+            type: 'single_choice',
+            chart_type: 'pie',
+            options: ''
+        },
+
+        openSettingsModal() {
+            this.showSettingsModal = true;
+        },
+
+        get formAction() {
+            if (this.isEditing) {
+                return '/admin/edit/{{ survey.id }}/edit_question/' + this.editingId;
+            }
+            return '{{ url_for("admin.add_question", survey_id=survey.id) }}';
+        },
+
+        openAddModal() {
+            this.isEditing = false;
+            this.editingId = null;
+            this.formData = { text: '', type: 'single_choice', chart_type: 'pie', options: '' };
+            this.showModal = true;
+        },
+
+        openEditModal(id, text, type, chartType, options) {
+            this.isEditing = true;
+            this.editingId = id;
+            this.formData = {
+                text: text,
+                type: type,
+                chart_type: chartType,
+                options: options
+            };
+            this.showModal = true;
+        },
+
+        init() {
+            const el = document.getElementById('question-sortable');
+            if (el) {
+                const self = this;
+                Sortable.create(el, {
+                    handle: '.edit-question-handle',
+                    animation: 250,
+                    ghostClass: 'edit-question-ghost',
+                    chosenClass: 'edit-question-chosen',
+                    dragClass: 'edit-question-drag',
+                    onEnd: function() {
+                        // Collect new order
+                        const items = el.querySelectorAll('.edit-question-card');
+                        const order = Array.from(items).map(item => item.dataset.id);
+
+                        // Update visible numbers
+                        items.forEach((item, idx) => {
+                            const numEl = item.querySelector('.edit-question-order');
+                            if (numEl) numEl.textContent = idx + 1;
+                        });
+
+                        // Send to server
+                        fetch('/admin/edit/{{ survey.id }}/reorder', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ order: order })
+                        }).then(() => {
+                            self.reorderToast = true;
+                            setTimeout(() => { self.reorderToast = false; }, 2000);
+                        });
+                    }
+                });
+            }
+        }
+    }
+}
+</script>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ─── HERO HEADER ─── */
+    .edit-hero {
+        background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%);
+        border-radius: 1rem;
+        padding: 1.75rem 2rem;
+        margin-bottom: 2rem;
+        color: white;
+        position: relative;
+        overflow: hidden;
+    }
+    .edit-hero::before {
+        content: '';
+        position: absolute;
+        top: -50%; right: -20%;
+        width: 400px; height: 400px;
+        background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 70%);
+        pointer-events: none;
+    }
+    .edit-hero__nav { margin-bottom: 1rem; }
+    .edit-back-link {
+        display: inline-flex; align-items: center; gap: 0.5rem;
+        color: rgba(255,255,255,0.75); text-decoration: none;
+        font-size: 0.85rem; font-weight: 500; transition: color 200ms;
+    }
+    .edit-back-link:hover { color: white; }
+    .edit-hero__body {
+        display: flex; justify-content: space-between; align-items: flex-end;
+        flex-wrap: wrap; gap: 1rem;
+    }
+    .edit-hero__title {
+        font-size: 1.75rem; font-weight: 700;
+        letter-spacing: -0.025em; margin-bottom: 0.5rem;
+    }
+    .edit-hero__meta { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+    .edit-code-badge {
+        display: inline-flex; align-items: center; gap: 0.35rem;
+        background: rgba(255,255,255,0.2); backdrop-filter: blur(8px);
+        padding: 0.3rem 0.7rem; border-radius: 0.5rem;
+        font-size: 0.8rem; font-weight: 600;
+        font-family: 'JetBrains Mono', 'Fira Code', monospace; letter-spacing: 0.1em;
+    }
+    .edit-status-badge {
+        display: inline-flex; align-items: center; gap: 0.35rem;
+        padding: 0.3rem 0.7rem; border-radius: 9999px;
+        font-size: 0.75rem; font-weight: 600;
+    }
+    .edit-status-badge--draft { background: rgba(255,255,255,0.2); backdrop-filter: blur(8px); }
+    .edit-status-dot {
+        width: 6px; height: 6px; border-radius: 50%;
+        background: #fbbf24; box-shadow: 0 0 6px #fbbf24;
+    }
+    .edit-meta-text {
+        display: inline-flex; align-items: center; gap: 0.35rem;
+        font-size: 0.8rem; color: rgba(255,255,255,0.7);
+    }
+    .edit-hero__actions { display: flex; gap: 0.75rem; align-items: center; }
+    .edit-btn-icon {
+        width: 40px; height: 40px;
+        display: inline-flex; align-items: center; justify-content: center;
+        border-radius: 0.5rem; border: 1px solid transparent;
+        cursor: pointer; transition: all 200ms; background: none; font-size: 0.9rem;
+    }
+    .edit-btn-icon--danger {
+        color: rgba(255,255,255,0.65); border-color: rgba(255,255,255,0.15);
+    }
+    .edit-btn-icon--danger:hover {
+        background: rgba(239,68,68,0.15); color: #fca5a5; border-color: rgba(239,68,68,0.3);
+    }
+    .edit-btn-icon--subtle {
+        color: var(--slate-500); background: var(--bg-main); border-color: var(--slate-200);
+    }
+    .edit-btn-icon--subtle:hover {
+        background: var(--sky-100); color: var(--sky-600);
+    }
+    .edit-btn-icon--subtle-danger {
+        color: var(--slate-500); background: var(--bg-main); border-color: var(--slate-200);
+    }
+    .edit-btn-icon--subtle-danger:hover {
+        background: #fef2f2; color: #ef4444; border-color: #fecaca;
+    }
+    .edit-btn-present {
+        display: inline-flex; align-items: center; gap: 0.5rem;
+        padding: 0.6rem 1.25rem;
+        background: rgba(255,255,255,0.2); backdrop-filter: blur(8px);
+        color: white; text-decoration: none; font-weight: 600; font-size: 0.875rem;
+        border-radius: 0.5rem; border: 1px solid rgba(255,255,255,0.3); transition: all 200ms;
+    }
+    .edit-btn-present:hover {
+        background: rgba(255,255,255,0.35); transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+
+    /* ─── GRID LAYOUT ─── */
+    .edit-grid { display: grid; grid-template-columns: 1fr; gap: 2rem; }
+    @media (min-width: 1024px) { .edit-grid { grid-template-columns: 2fr 1fr; } }
+
+    /* ─── SECTION HEADER ─── */
+    .edit-section-header {
+        display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem;
+    }
+    .edit-section-title {
+        font-size: 1.25rem; font-weight: 700; color: var(--slate-800);
+        display: flex; align-items: center; gap: 0.5rem;
+    }
+    .edit-section-title i { color: var(--sky-600); font-size: 1rem; }
+    .edit-section-subtitle { font-size: 0.85rem; color: var(--slate-500); margin-top: 0.25rem; }
+    .edit-btn-add {
+        display: inline-flex; align-items: center; gap: 0.5rem;
+        padding: 0.55rem 1.1rem; background: var(--sky-600); color: white;
+        font-weight: 600; font-size: 0.85rem; border-radius: 0.5rem;
+        border: none; cursor: pointer; transition: all 200ms;
+        box-shadow: 0 1px 3px rgba(14,165,233,0.25);
+    }
+    .edit-btn-add:hover {
+        background: var(--sky-500); transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(14,165,233,0.35);
+    }
+
+    /* ─── QUESTION CARD ─── */
+    .edit-question-list { display: flex; flex-direction: column; gap: 0.75rem; }
+    .edit-question-card {
+        display: flex; align-items: center; gap: 0.75rem;
+        background: var(--bg-card); border: 1px solid var(--slate-200);
+        border-radius: 0.75rem; padding: 1rem 1.25rem; transition: all 200ms;
+    }
+    .edit-question-card:hover {
+        border-color: var(--sky-500); box-shadow: 0 2px 8px rgba(14,165,233,0.10);
+    }
+    .edit-question-handle {
+        cursor: grab; color: var(--slate-300); font-size: 1rem;
+        padding: 0.25rem; display: flex; align-items: center;
+        transition: color 200ms;
+    }
+    .edit-question-handle:hover { color: var(--sky-500); }
+    .edit-question-handle:active { cursor: grabbing; }
+    .edit-question-order {
+        width: 36px; height: 36px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+        background: linear-gradient(135deg, var(--sky-500), var(--sky-600));
+        color: white; font-weight: 700; font-size: 0.85rem; border-radius: 0.5rem;
+    }
+    .edit-question-body { flex: 1; min-width: 0; }
+    .edit-question-text {
+        font-weight: 600; color: var(--slate-800); font-size: 0.95rem; margin-bottom: 0.4rem;
+    }
+    .edit-question-tags { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .edit-tag {
+        display: inline-flex; align-items: center; gap: 0.3rem;
+        padding: 0.2rem 0.55rem; font-size: 0.7rem; font-weight: 500;
+        border-radius: 0.4rem; background: var(--bg-main);
+        color: var(--slate-500); border: 1px solid var(--slate-200);
+    }
+    .edit-tag--chart { color: var(--sky-600); background: var(--sky-100); border-color: transparent; }
+    .edit-tag--count { color: #059669; background: #ecfdf5; border-color: transparent; }
+    .edit-question-actions { flex-shrink: 0; display: flex; gap: 0.35rem; }
+
+    /* Drag & Drop States */
+    .edit-question-ghost {
+        opacity: 0.4;
+        background: var(--sky-100) !important;
+        border: 2px dashed var(--sky-500) !important;
+        border-radius: 0.75rem;
+    }
+    .edit-question-chosen {
+        box-shadow: 0 8px 25px rgba(14,165,233,0.2) !important;
+        border-color: var(--sky-500) !important;
+        transform: scale(1.02);
+    }
+    .edit-question-drag { opacity: 0; }
+
+    /* ─── EMPTY STATE ─── */
+    .edit-empty-state {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        text-align: center; padding: 3.5rem 2rem;
+        border: 2px dashed var(--slate-200); border-radius: 0.75rem;
+        background: var(--bg-main); transition: all 300ms;
+    }
+    .edit-empty-state:hover { border-color: var(--sky-500); background: var(--sky-100); }
+    .edit-empty-state:hover .edit-empty-icon { background: var(--sky-600); }
+    .edit-empty-icon {
+        width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
+        border-radius: 50%; background: var(--slate-200); color: white;
+        font-size: 1.25rem; margin-bottom: 1rem; transition: background 300ms;
+    }
+    .edit-empty-state h3 { font-weight: 600; color: var(--slate-700); margin-bottom: 0.35rem; }
+    .edit-empty-state p { font-size: 0.85rem; color: var(--slate-500); }
+
+    /* ─── SIDEBAR CARDS ─── */
+    .edit-grid__sidebar { display: flex; flex-direction: column; gap: 1rem; }
+    .edit-sidebar-card {
+        background: var(--bg-card); border: 1px solid var(--slate-200); border-radius: 0.75rem; overflow: hidden;
+    }
+    .edit-sidebar-card__header {
+        display: flex; align-items: center; gap: 0.5rem;
+        padding: 0.85rem 1.15rem; font-weight: 600; font-size: 0.85rem;
+        color: var(--slate-700); border-bottom: 1px solid var(--slate-200); background: var(--bg-main);
+    }
+    .edit-sidebar-card__header i { color: var(--sky-600); }
+    .edit-sidebar-card__body { padding: 1rem 1.15rem; }
+    .edit-sidebar-card--code { text-align: center; }
+    .edit-code-display {
+        font-family: 'JetBrains Mono', 'Fira Code', monospace;
+        font-size: 2.5rem; font-weight: 700; letter-spacing: 0.2em;
+        color: var(--sky-600); padding: 1.25rem 1rem 0.5rem;
+    }
+    .edit-code-hint { font-size: 0.78rem; color: var(--slate-500); padding: 0 1rem 1.15rem; }
+    .edit-config-row {
+        display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0;
+    }
+    .edit-config-row + .edit-config-row { border-top: 1px solid var(--slate-200); }
+    .edit-config-label { font-size: 0.82rem; color: var(--slate-500); }
+    .edit-config-value { font-size: 0.82rem; }
+    .edit-sidebar-note {
+        display: flex; gap: 0.5rem; align-items: flex-start;
+        padding: 0.85rem 1.15rem; background: var(--bg-main);
+        border-top: 1px solid var(--slate-200);
+        font-size: 0.75rem; color: var(--slate-500); font-style: italic;
+    }
+    .edit-sidebar-note i { margin-top: 2px; color: var(--slate-500); }
+    .edit-stats-grid { display: grid; grid-template-columns: 1fr 1fr; text-align: center; padding: 1rem; }
+    .edit-stat { display: flex; flex-direction: column; padding: 0.5rem; }
+    .edit-stat + .edit-stat { border-left: 1px solid var(--slate-200); }
+    .edit-stat__number { font-size: 1.75rem; font-weight: 700; color: var(--sky-600); line-height: 1; }
+    .edit-stat__label {
+        font-size: 0.72rem; color: var(--slate-500);
+        text-transform: uppercase; letter-spacing: 0.05em; margin-top: 0.25rem;
+    }
+
+    /* ─── MODAL ─── */
+    .edit-modal-overlay {
+        position: fixed; inset: 0; background: rgba(15,23,42,0.6);
+        backdrop-filter: blur(4px); z-index: 50;
+        display: flex; align-items: center; justify-content: center; padding: 1.5rem;
+    }
+    .edit-modal-panel {
+        background: white; border-radius: 1rem;
+        box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
+        max-width: 520px; width: 100%; overflow: hidden;
+    }
+    .edit-modal-header {
+        display: flex; justify-content: space-between; align-items: flex-start;
+        padding: 1.5rem 1.5rem 1rem; border-bottom: 1px solid var(--slate-200); background: var(--bg-main);
+    }
+    .edit-modal-title { font-size: 1.15rem; font-weight: 700; color: var(--slate-800); }
+    .edit-modal-subtitle { font-size: 0.8rem; color: var(--slate-500); margin-top: 0.25rem; }
+    .edit-modal-close {
+        width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+        border: none; background: none; color: var(--slate-500); cursor: pointer;
+        border-radius: 0.375rem; transition: all 200ms;
+    }
+    .edit-modal-close:hover { background: #fef2f2; color: #ef4444; }
+    .edit-modal-form { padding: 1.5rem; }
+    .edit-form-group { margin-bottom: 1.15rem; }
+    .edit-form-label {
+        display: flex; align-items: center; gap: 0.4rem;
+        font-size: 0.82rem; font-weight: 600; color: var(--slate-700); margin-bottom: 0.5rem;
+    }
+    .edit-form-label i { color: var(--sky-600); font-size: 0.78rem; }
+    .edit-form-hint { font-weight: 400; color: var(--slate-500); font-size: 0.75rem; margin-left: 0.25rem; }
+    .edit-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .edit-modal-footer {
+        display: flex; justify-content: flex-end; gap: 0.75rem;
+        padding-top: 1.25rem; margin-top: 0.5rem; border-top: 1px solid var(--slate-200);
+    }
+    .edit-btn-cancel {
+        padding: 0.55rem 1.25rem; border-radius: 0.5rem;
+        border: 1px solid var(--slate-200); background: white;
+        color: var(--slate-700); font-weight: 500; font-size: 0.85rem;
+        cursor: pointer; transition: all 200ms;
+    }
+    .edit-btn-cancel:hover { background: var(--bg-main); }
+    .edit-btn-save {
+        display: inline-flex; align-items: center; gap: 0.4rem;
+        padding: 0.55rem 1.25rem; border-radius: 0.5rem; border: none;
+        background: var(--sky-600); color: white; font-weight: 600;
+        font-size: 0.85rem; cursor: pointer; transition: all 200ms;
+        box-shadow: 0 1px 3px rgba(14,165,233,0.25);
+    }
+    .edit-btn-save:hover {
+        background: var(--sky-500);
+        box-shadow: 0 4px 12px rgba(14,165,233,0.35);
+        transform: translateY(-1px);
+    }
+
+    /* ─── TOAST ─── */
+    .edit-toast {
+        position: fixed; bottom: 2rem; right: 2rem; z-index: 100;
+        display: inline-flex; align-items: center; gap: 0.5rem;
+        padding: 0.75rem 1.25rem; border-radius: 0.75rem;
+        background: var(--slate-800); color: white;
+        font-size: 0.85rem; font-weight: 500;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+    .edit-toast i { color: var(--sky-500); }
+
+    /* ─── TRANSITIONS (Alpine) ─── */
+    [x-cloak] { display: none !important; }
+    .translate-y-4 { transform: translateY(1rem); }
+    .translate-y-2 { transform: translateY(0.5rem); }
+    .scale-95 { transform: scale(0.95); }
+    .translate-y-0 { transform: translateY(0); }
+    .scale-100 { transform: scale(1); }
+
+    /* ─── NEW STYLES: TOGGLE & CLEAR ─── */
+    .toggle-switch {
+        display: flex; align-items: center; gap: 0.5rem;
+        background: #f1f5f9; border: 1px solid #e2e8f0;
+        padding: 0.25rem 0.5rem; border-radius: 9999px;
+        cursor: pointer; transition: all 200ms;
+        font-family: inherit;
+    }
+    .toggle-switch:hover { background: #e2e8f0; }
+    .toggle-switch.active { background: #e0f2fe; border-color: #0ea5e9; }
+    .toggle-knob {
+        width: 14px; height: 14px; background: #94a3b8; border-radius: 50%;
+        transition: all 200ms; transform: translateX(0);
+    }
+    .toggle-switch.active .toggle-knob { background: #0ea5e9; transform: translateX(0); }
+    .toggle-text { font-size: 0.75rem; font-weight: 700; color: #64748b; }
+    .toggle-switch.active .toggle-text { color: #0284c7; }
+
+    .edit-sidebar-card--danger { border-color: #fecaca; }
+    .edit-sidebar-card--danger .edit-sidebar-card__header { background: #fff1f2; color: #e11d48; }
+    .btn-clear-responses {
+        width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+        padding: 0.65rem; background: #fff1f2; color: #e11d48;
+        border: 1px solid #fecaca; border-radius: 0.5rem;
+        font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: all 200ms;
+    }
+    .btn-clear-responses:hover { background: #ffe4e6; color: #be123c; }
+    .edit-sidebar-small-text { font-size: 0.7rem; color: #94a3b8; margin-top: 0.5rem; line-height: 1.3; }
+
+    .edit-modal-panel--small { max-width: 440px; }
+    .edit-modal-header--danger { background: #fff1f2; border-bottom-color: #fecaca; }
+    .edit-modal-header--danger .edit-modal-title { color: #be123c; }
+    .danger-icon-large {
+        font-size: 3.5rem; color: #fecaca; margin: 1rem 0 1.5rem;
+    }
+    .edit-btn-save--danger { background: #e11d48; box-shadow: 0 4px 12px rgba(225,29,72,0.25); }
+    .edit-btn-save--danger:hover { background: #be123c; box-shadow: 0 6px 15px rgba(225,29,72,0.35); }
+</style>
+{% endblock %}

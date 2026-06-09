@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Entorno y secretos
+.env
+.env.*
+docs/credenciales.md
+
+# IDE y herramientas
+.cursor/
+.vscode/
+*.log
+
+# Temporales y artefactos de despliegue
+\!TEMP_CPU!
+service_config.json
+
+# Sistema
+.DS_Store
+Thumbs.db

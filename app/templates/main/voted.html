@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Gracias — {{ survey.title }} | menti2026{% endblock %}
+
+{% block content %}
+<div class="voted-page" x-data="votedView()" x-init="startPolling()">
+    <div class="voted-card">
+        <!-- Success Animation -->
+        <div class="voted-success">
+            <div class="voted-success__ring"></div>
+            <div class="voted-success__check">
+                <i class="fa-solid fa-check"></i>
+            </div>
+        </div>
+
+        <h2 class="voted-title">¡Voto registrado!</h2>
+        <p class="voted-sub">Tu respuesta ha sido guardada</p>
+
+        <!-- Mini Results -->
+        <div class="voted-results">
+            <h4 class="voted-results__title">
+                <i class="fa-solid fa-chart-bar"></i> Resultados parciales
+            </h4>
+            <template x-for="(option, index) in options" :key="index">
+                <div class="mini-bar">
+                    <div class="mini-bar__head">
+                        <span class="mini-bar__label" x-text="option"></span>
+                        <span class="mini-bar__value">
+                            <span x-text="results[option] || 0"></span> 
+                            <span class="mini-bar__pct" x-text="'(' + getPercentage(option) + '%)'"></span>
+                        </span>
+                    </div>
+                    <div class="mini-bar__track">
+                        <div class="mini-bar__fill" 
+                             :class="'mini-bar__fill--c' + (index % 10)"
+                             :style="'width: ' + getPercentage(option) + '%; transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);'"></div>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <!-- Waiting Status -->
+        <div class="voted-status" :class="{ 'voted-status--next': nextReady }">
+            <template x-if="!nextReady">
+                <div class="voted-status__content">
+                    <div class="voted-status__dots">
+                        <span></span><span></span><span></span>
+                    </div>
+                    <span>Esperando siguiente pregunta...</span>
+                </div>
+            </template>
+            <template x-if="nextReady">
+                <div class="voted-status__content">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span>¡Nueva pregunta! Redirigiendo...</span>
+                </div>
+            </template>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function votedView() {
+    return {
+        nextReady: false,
+        options: {{ question.options | tojson }},
+        results: {{ results | tojson }},
+        get totalVotes() {
+            return Object.values(this.results).reduce((a, b) => a + b, 0);
+        },
+        getPercentage(option) {
+            const count = this.results[option] || 0;
+            const total = this.totalVotes;
+            return total > 0 ? Math.round((count / total) * 100) : 0;
+        },
+        startPolling() {
+            const currentQId = '{{ question.id }}';
+            setInterval(() => {
+                fetch('/live/{{ survey.id }}/status')
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.status === 'closed') {
+                            window.location.reload();
+                        }
+                        if (data.active_question_id && data.active_question_id !== currentQId) {
+                            this.nextReady = true;
+                            setTimeout(() => window.location.reload(), 1200);
+                        } else if (data.results) {
+                            this.results = data.results;
+                        }
+                    });
+            }, 2000);
+        }
+    }
+}
+</script>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.voted-page {
+    min-height: 80vh; display: flex; align-items: center; justify-content: center; padding: 1rem;
+}
+.voted-card {
+    max-width: 440px; width: 100%; text-align: center;
+}
+
+/* Success Animation */
+.voted-success {
+    position: relative; width: 80px; height: 80px;
+    margin: 0 auto 1.5rem; display: flex; align-items: center; justify-content: center;
+}
+.voted-success__ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 3px solid #10b981;
+    animation: ringPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.voted-success__check {
+    font-size: 2rem; color: #10b981;
+    animation: checkPop 0.4s 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+}
+@keyframes ringPop {
+    0% { transform: scale(0); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+}
+@keyframes checkPop {
+    0% { transform: scale(0) rotate(-15deg); opacity: 0; }
+    100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+.voted-title { font-size: 1.4rem; font-weight: 800; color: var(--slate-800); margin-bottom: 0.25rem; }
+.voted-sub { color: var(--slate-500); font-size: 0.9rem; margin-bottom: 1.75rem; }
+
+/* Mini Results */
+.voted-results {
+    background: var(--bg-main); border: 1px solid var(--slate-200);
+    border-radius: 0.85rem; padding: 1.15rem; text-align: left; margin-bottom: 1.25rem;
+}
+.voted-results__title {
+    font-size: 0.75rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.05em; color: var(--slate-500); margin-bottom: 0.85rem;
+    display: flex; align-items: center; gap: 0.4rem;
+}
+.voted-results__title i { color: var(--sky-600); }
+.mini-bar { margin-bottom: 0.65rem; }
+.mini-bar:last-child { margin-bottom: 0; }
+.mini-bar__head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 0.3rem;
+}
+.mini-bar__label { font-weight: 600; font-size: 0.82rem; color: var(--slate-700); }
+.mini-bar__value { font-weight: 700; font-size: 0.8rem; color: var(--slate-800); }
+.mini-bar__pct { font-size: 0.72rem; color: var(--slate-500); font-weight: 500; }
+.mini-bar__track {
+    height: 8px; background: var(--slate-200); border-radius: 99px; overflow: hidden;
+}
+.mini-bar__fill {
+    height: 100%; border-radius: 99px; min-width: 3px;
+    animation: barGrow 0.8s ease-out both;
+}
+@keyframes barGrow {
+    0% { width: 0 !important; }
+}
+.mini-bar__fill--c0 { background: linear-gradient(90deg, #60a5fa, #2563eb); }
+.mini-bar__fill--c1 { background: linear-gradient(90deg, #34d399, #10b981); }
+.mini-bar__fill--c2 { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+.mini-bar__fill--c3 { background: linear-gradient(90deg, #a78bfa, #7c3aed); }
+.mini-bar__fill--c4 { background: linear-gradient(90deg, #fb7185, #f43f5e); }
+.mini-bar__fill--c5 { background: linear-gradient(90deg, #22d3ee, #06b6d4); }
+.mini-bar__fill--c6 { background: linear-gradient(90deg, #c084fc, #9333ea); }
+.mini-bar__fill--c7 { background: linear-gradient(90deg, #fb923c, #f97316); }
+.mini-bar__fill--c8 { background: linear-gradient(90deg, #2dd4bf, #14b8a6); }
+.mini-bar__fill--c9 { background: linear-gradient(90deg, #e879f9, #d946ef); }
+
+/* Status */
+.voted-status {
+    padding: 0.75rem 1rem; border-radius: 0.75rem;
+    background: var(--bg-main); border: 1px solid var(--slate-200);
+    transition: all 400ms;
+}
+.voted-status--next {
+    background: #ecfdf5; border-color: #a7f3d0;
+}
+.voted-status__content {
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+    font-size: 0.82rem; font-weight: 500; color: var(--slate-500);
+}
+.voted-status--next .voted-status__content {
+    color: #059669; font-weight: 600;
+}
+.voted-status__dots {
+    display: flex; gap: 0.25rem;
+}
+.voted-status__dots span {
+    width: 5px; height: 5px; border-radius: 50%; background: var(--slate-300);
+    animation: bounce 1.4s infinite ease-in-out both;
+}
+.voted-status__dots span:nth-child(1) { animation-delay: 0s; }
+.voted-status__dots span:nth-child(2) { animation-delay: 0.2s; }
+.voted-status__dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes bounce {
+    0%, 80%, 100% { transform: scale(0.4); opacity: 0.4; }
+    40% { transform: scale(1); opacity: 1; }
+}
+</style>
+{% endblock %}

@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Participantes: {{ survey.title }} | menti2026{% endblock %}
+
+{% block content %}
+<div class="results-container">
+    <div class="results-header">
+        <div class="flex items-center gap-4">
+            <a href="{{ url_for('admin.survey_results', survey_id=survey.id) }}" class="back-link-btn">
+                <i class="fa-solid fa-arrow-left"></i>
+            </a>
+            <div>
+                <h1 class="text-3xl font-bold text-slate-800">Participantes</h1>
+                <p class="text-slate-500 mt-1">
+                    Encuesta: <strong>{{ survey.title }}</strong> &nbsp;|&nbsp; 
+                    Total: <strong>{{ participants|length }}</strong>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="card overflow-hidden">
+        <div class="table-responsive">
+            <table class="participants-table">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Empresa</th>
+                        <th class="text-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in participants %}
+                    <tr>
+                        <td>
+                            <div class="flex items-center gap-3">
+                                <div class="avatar">
+                                    {{ p.name[0] | upper }}
+                                </div>
+                                <span class="font-semibold text-slate-700">{{ p.name }}</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="text-slate-500">{{ p.company }}</span>
+                        </td>
+                        <td class="text-right">
+                            <a href="{{ url_for('admin.participant_detail', survey_id=survey.id, participant_id=p.id) }}" class="btn-view">
+                                <i class="fa-solid fa-eye"></i> Ver respuestas
+                            </a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="3" class="text-center py-10 text-slate-400">
+                            No hay respuestas registradas aún.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .results-container { padding: 1rem 0 3rem; }
+    .results-header { margin-bottom: 2.5rem; }
+    
+    .back-link-btn {
+        width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+        background: white; border: 1px solid #e2e8f0; border-radius: 50%;
+        color: #64748b; text-decoration: none; transition: all 200ms;
+    }
+    .back-link-btn:hover { background: #f8fafc; color: #0284c7; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+
+    .participants-table { width: 100%; border-collapse: collapse; }
+    .participants-table th { 
+        text-align: left; padding: 1rem 1.5rem; background: #f8fafc; 
+        color: #64748b; font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.025em;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .participants-table td { padding: 1rem 1.5rem; border-bottom: 1px solid #f1f5f9; }
+    
+    .avatar {
+        width: 36px; height: 36px; background: #e0f2fe; color: #0369a1;
+        border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        font-weight: 700; font-size: 0.9rem;
+    }
+
+    .btn-view {
+        display: inline-flex; align-items: center; gap: 0.5rem;
+        padding: 0.5rem 1rem; background: #f0f9ff; color: #0284c7;
+        border-radius: 0.5rem; font-weight: 600; font-size: 0.85rem;
+        text-decoration: none; transition: all 200ms;
+    }
+    .btn-view:hover { background: #0284c7; color: white; }
+
+    .table-responsive { overflow-x: auto; }
+</style>
+{% endblock %}

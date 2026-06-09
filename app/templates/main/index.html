@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Unirse - menti2026{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto mt-12">
+    <div class="card shadow-md">
+        <div class="text-center mb-8">
+            <h2 class="text-3xl font-bold text-slate-800 mb-2">Ingresa el Código</h2>
+            <p class="text-slate-500">Únete a la encuesta en vivo para participar y votar.</p>
+        </div>
+
+        <form action="{{ url_for('main.join_survey') }}" method="POST">
+            <div class="mb-8">
+                <input type="text" name="code" id="code" 
+                       class="input-field text-center text-3xl font-bold py-4 uppercase" 
+                       placeholder="CÓDIGO" required autofocus
+                       inputmode="numeric">
+            </div>
+            
+            <button type="submit" class="w-full btn-primary text-lg py-4">
+                Unirse a la Sesión <i class="fa-solid fa-arrow-right ml-2"></i>
+            </button>
+        </form>
+    </div>
+
+
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .tracking-\[1rem\] { letter-spacing: 1rem; padding-left: 1rem; }
+    .text-4xl { font-size: 2.25rem; line-height: 2.5rem; }
+    .w-full { width: 100%; }
+    .ml-2 { margin-left: 0.5rem; }
+</style>
+{% endblock %}
