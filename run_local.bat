@@ -1,6 +1,5 @@
 @echo off
 setlocal
-set "FIRESTORE_PROJECT_ID=encuestas-491118"
 set "VENV_PATH=%USERPROFILE%\.venvs\menti2026"
 
 :: Verificar si existe el entorno virtual
@@ -15,9 +14,7 @@ echo ==================================================
 echo   Iniciando Menti2026 Localmente
 echo ==================================================
 echo.
-echo NOTA: Para que la aplicación pueda conectarse a Firestore en la nube,
-echo debes haber autenticado tus credenciales locales ejecutando:
-echo     gcloud auth application-default login
+echo Base de datos: SQLite (instance/menti2026.db)
 echo.
 echo Iniciando servidor Flask...
 "%VENV_PATH%\Scripts\python.exe" run.py

@@ -1,314 +1,266 @@
 import uuid
 from datetime import datetime
 
-# In-memory storage for local testing when Firestore is not connected
-_mock_surveys = {}
+from app import db
+
+
+class SurveyRecord(db.Model):
+    __tablename__ = 'surveys'
+
+    id = db.Column(db.String(36), primary_key=True)
+    title = db.Column(db.String(255), nullable=False)
+    access_code = db.Column(db.String(10), nullable=False, index=True)
+    status = db.Column(db.String(20), nullable=False, default='standby')
+    active_question_index = db.Column(db.Integer, nullable=False, default=-1)
+    require_participant_info = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    questions = db.relationship('QuestionRecord', backref='survey', cascade='all, delete-orphan')
+    responses = db.relationship('ResponseRecord', backref='survey', cascade='all, delete-orphan')
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'title': self.title,
+            'access_code': self.access_code,
+            'status': self.status,
+            'active_question_index': self.active_question_index,
+            'require_participant_info': self.require_participant_info,
+            'created_at': self.created_at,
+        }
+
+
+class QuestionRecord(db.Model):
+    __tablename__ = 'questions'
+
+    id = db.Column(db.String(36), primary_key=True)
+    survey_id = db.Column(db.String(36), db.ForeignKey('surveys.id', ondelete='CASCADE'), nullable=False, index=True)
+    text = db.Column(db.Text, nullable=False)
+    type = db.Column(db.String(30), nullable=False, default='single_choice')
+    chart_type = db.Column(db.String(30), nullable=False, default='pie')
+    options = db.Column(db.JSON, nullable=False, default=list)
+    order = db.Column(db.Integer, nullable=False, default=0)
+
+    responses = db.relationship('ResponseRecord', backref='question', cascade='all, delete-orphan')
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'survey_id': self.survey_id,
+            'text': self.text,
+            'type': self.type,
+            'chart_type': self.chart_type,
+            'options': self.options or [],
+            'order': self.order,
+        }
+
+
+class ResponseRecord(db.Model):
+    __tablename__ = 'responses'
+    __table_args__ = (
+        db.UniqueConstraint('survey_id', 'question_id', 'participant_id', name='uq_vote_per_participant'),
+    )
+
+    id = db.Column(db.String(36), primary_key=True)
+    survey_id = db.Column(db.String(36), db.ForeignKey('surveys.id', ondelete='CASCADE'), nullable=False, index=True)
+    question_id = db.Column(db.String(36), db.ForeignKey('questions.id', ondelete='CASCADE'), nullable=False, index=True)
+    participant_id = db.Column(db.String(36), nullable=False, index=True)
+    selected_options = db.Column(db.JSON, nullable=False, default=list)
+    participant_name = db.Column(db.String(255))
+    participant_company = db.Column(db.String(255))
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'survey_id': self.survey_id,
+            'question_id': self.question_id,
+            'participant_id': self.participant_id,
+            'selected_options': self.selected_options or [],
+            'participant_name': self.participant_name,
+            'participant_company': self.participant_company,
+            'created_at': self.created_at,
+        }
+
 
 class Survey:
     @staticmethod
     def create(title, access_code, require_participant_info=False):
-        from app import db
         survey_id = str(uuid.uuid4())
-        data = {
-            'id': survey_id,
-            'title': title,
-            'access_code': access_code,
-            'status': 'standby',  # standby, active, closed
-            'active_question_index': -1,
-            'require_participant_info': require_participant_info,
-            'created_at': datetime.utcnow()
-        }
-        if db:
-            db.collection('surveys').document(survey_id).set(data)
-        else:
-            _mock_surveys[survey_id] = data
-        return data
+        record = SurveyRecord(
+            id=survey_id,
+            title=title,
+            access_code=access_code,
+            status='standby',
+            active_question_index=-1,
+            require_participant_info=require_participant_info,
+            created_at=datetime.utcnow(),
+        )
+        db.session.add(record)
+        db.session.commit()
+        return record.to_dict()
 
     @staticmethod
     def get_all():
-        from app import db
-        if not db:
-            return sorted(_mock_surveys.values(), key=lambda x: x.get('created_at', datetime.min), reverse=True)
-        
-        # Obtenemos todos los documentos
-        docs = db.collection('surveys').stream()
-        surveys = [doc.to_dict() for doc in docs]
-        
-        # Ordenamos localmente por fecha de creación descendente (más recientes primero)
-        surveys.sort(key=lambda x: x.get('created_at', datetime.min), reverse=True)
-        return surveys
-        
+        records = SurveyRecord.query.order_by(SurveyRecord.created_at.desc()).all()
+        return [record.to_dict() for record in records]
 
     @staticmethod
     def get_by_id(survey_id):
-        from app import db
-        if not db:
-            return _mock_surveys.get(survey_id)
-        doc = db.collection('surveys').document(survey_id).get()
-        return doc.to_dict() if doc.exists else None
+        record = db.session.get(SurveyRecord, survey_id)
+        return record.to_dict() if record else None
 
     @staticmethod
     def get_by_access_code(code):
-        from app import db
-        if not db:
-            # Sort mock surveys by created_at to get the latest
-            sorted_mock = sorted(_mock_surveys.values(), key=lambda x: x.get('created_at', datetime.min), reverse=True)
-            for s in sorted_mock:
-                if s['access_code'].upper() == code.upper():
-                    return s
-            return None
-        
-        # Obtenemos todos los que coincidan (no suelen ser muchos con el mismo código)
-        docs = db.collection('surveys').where('access_code', '==', code.upper()).stream()
-        matches = [doc.to_dict() for doc in docs]
-        
-        if not matches:
-            return None
-            
-        # Ordenamos manualmente por fecha descendente y tomamos el primero
-        matches.sort(key=lambda x: x.get('created_at', datetime.min), reverse=True)
-        return matches[0]
+        record = (
+            SurveyRecord.query
+            .filter(db.func.upper(SurveyRecord.access_code) == code.upper())
+            .order_by(SurveyRecord.created_at.desc())
+            .first()
+        )
+        return record.to_dict() if record else None
 
     @staticmethod
     def update(survey_id, data):
-        from app import db
-        if db:
-            db.collection('surveys').document(survey_id).update(data)
-        elif survey_id in _mock_surveys:
-            _mock_surveys[survey_id].update(data)
+        record = db.session.get(SurveyRecord, survey_id)
+        if not record:
+            return
+        for key, value in data.items():
+            if hasattr(record, key):
+                setattr(record, key, value)
+        db.session.commit()
 
     @staticmethod
     def delete(survey_id):
-        from app import db
-        if db:
-            db.collection('surveys').document(survey_id).delete()
-        elif survey_id in _mock_surveys:
-            del _mock_surveys[survey_id]
+        record = db.session.get(SurveyRecord, survey_id)
+        if record:
+            db.session.delete(record)
+            db.session.commit()
 
-# In-memory storage for questions
-_mock_questions = {}
 
 class Question:
     @staticmethod
     def add(survey_id, text, q_type='single_choice', chart_type='pie', options=None, order=0):
-        from app import db
         question_id = str(uuid.uuid4())
-        data = {
-            'id': question_id,
-            'survey_id': survey_id,
-            'text': text,
-            'type': q_type,
-            'chart_type': chart_type,
-            'options': options or [],
-            'order': order
-        }
-        if db:
-            db.collection('surveys').document(survey_id).collection('questions').document(question_id).set(data)
-        else:
-            if survey_id not in _mock_questions:
-                _mock_questions[survey_id] = {}
-            _mock_questions[survey_id][question_id] = data
-        return data
+        record = QuestionRecord(
+            id=question_id,
+            survey_id=survey_id,
+            text=text,
+            type=q_type,
+            chart_type=chart_type,
+            options=options or [],
+            order=order,
+        )
+        db.session.add(record)
+        db.session.commit()
+        return record.to_dict()
 
     @staticmethod
     def get_for_survey(survey_id):
-        from app import db
-        if not db:
-            if survey_id not in _mock_questions:
-                return []
-            return sorted(_mock_questions[survey_id].values(), key=lambda x: x['order'])
-        
-        # Obtenemos todas las preguntas de la subcolección
-        docs = db.collection('surveys').document(survey_id).collection('questions').stream()
-        questions = [doc.to_dict() for doc in docs]
-        
-        # Ordenamos localmente por el campo 'order'
-        questions.sort(key=lambda x: x.get('order', 0))
-        return questions
+        records = (
+            QuestionRecord.query
+            .filter_by(survey_id=survey_id)
+            .order_by(QuestionRecord.order)
+            .all()
+        )
+        return [record.to_dict() for record in records]
 
     @staticmethod
     def get_by_id(survey_id, question_id):
-        from app import db
-        if not db:
-            if survey_id in _mock_questions and question_id in _mock_questions[survey_id]:
-                return _mock_questions[survey_id][question_id]
-            return None
-        doc = db.collection('surveys').document(survey_id).collection('questions').document(question_id).get()
-        return doc.to_dict() if doc.exists else None
+        record = QuestionRecord.query.filter_by(id=question_id, survey_id=survey_id).first()
+        return record.to_dict() if record else None
 
     @staticmethod
     def update(survey_id, question_id, data):
-        from app import db
-        if db:
-            db.collection('surveys').document(survey_id).collection('questions').document(question_id).update(data)
-        else:
-            if survey_id in _mock_questions and question_id in _mock_questions[survey_id]:
-                _mock_questions[survey_id][question_id].update(data)
+        record = QuestionRecord.query.filter_by(id=question_id, survey_id=survey_id).first()
+        if not record:
+            return
+        for key, value in data.items():
+            if hasattr(record, key):
+                setattr(record, key, value)
+        db.session.commit()
 
     @staticmethod
     def delete(survey_id, question_id):
-        from app import db
-        if db:
-            db.collection('surveys').document(survey_id).collection('questions').document(question_id).delete()
-        else:
-            if survey_id in _mock_questions and question_id in _mock_questions[survey_id]:
-                del _mock_questions[survey_id][question_id]
+        record = QuestionRecord.query.filter_by(id=question_id, survey_id=survey_id).first()
+        if record:
+            db.session.delete(record)
+            db.session.commit()
 
     @staticmethod
     def reorder(survey_id, ordered_ids):
-        """Update the order field for each question based on the list of IDs."""
-        from app import db
         for index, qid in enumerate(ordered_ids):
-            if db:
-                db.collection('surveys').document(survey_id).collection('questions').document(qid).update({'order': index})
-            else:
-                if survey_id in _mock_questions and qid in _mock_questions[survey_id]:
-                    _mock_questions[survey_id][qid]['order'] = index
+            record = QuestionRecord.query.filter_by(id=qid, survey_id=survey_id).first()
+            if record:
+                record.order = index
+        db.session.commit()
 
-
-# In-memory storage for responses
-_mock_responses = {}
 
 class Response:
     @staticmethod
     def add(survey_id, question_id, participant_id, selected_options, name=None, company=None):
-        from app import db
         response_id = str(uuid.uuid4())
-        data = {
-            'id': response_id,
-            'survey_id': survey_id,
-            'question_id': question_id,
-            'participant_id': participant_id,
-            'selected_options': selected_options,
-            'participant_name': name,
-            'participant_company': company,
-            'created_at': datetime.utcnow()
-        }
-        if db:
-            db.collection('surveys').document(survey_id).collection('responses').document(response_id).set(data)
-        else:
-            key = f"{survey_id}_{question_id}"
-            if key not in _mock_responses:
-                _mock_responses[key] = {}
-            _mock_responses[key][response_id] = data
-        return data
+        record = ResponseRecord(
+            id=response_id,
+            survey_id=survey_id,
+            question_id=question_id,
+            participant_id=participant_id,
+            selected_options=selected_options,
+            participant_name=name,
+            participant_company=company,
+            created_at=datetime.utcnow(),
+        )
+        db.session.add(record)
+        db.session.commit()
+        return record.to_dict()
 
     @staticmethod
     def get_for_question(survey_id, question_id):
-        from app import db
-        if not db:
-            key = f"{survey_id}_{question_id}"
-            if key not in _mock_responses:
-                return []
-            return list(_mock_responses[key].values())
-        docs = (db.collection('surveys').document(survey_id)
-                .collection('responses')
-                .where('question_id', '==', question_id).stream())
-        return [doc.to_dict() for doc in docs]
+        records = ResponseRecord.query.filter_by(survey_id=survey_id, question_id=question_id).all()
+        return [record.to_dict() for record in records]
 
     @staticmethod
     def has_voted(survey_id, question_id, participant_id):
-        from app import db
-        if not db:
-            key = f"{survey_id}_{question_id}"
-            if key not in _mock_responses:
-                return False
-            return any(r['participant_id'] == participant_id for r in _mock_responses[key].values())
-        docs = (db.collection('surveys').document(survey_id)
-                .collection('responses')
-                .where('question_id', '==', question_id)
-                .where('participant_id', '==', participant_id)
-                .limit(1).stream())
-        for _ in docs:
-            return True
-        return False
+        return (
+            ResponseRecord.query
+            .filter_by(survey_id=survey_id, question_id=question_id, participant_id=participant_id)
+            .first()
+            is not None
+        )
 
     @staticmethod
     def get_results(survey_id, question_id):
-        """Returns a dict of {option: vote_count}."""
         responses = Response.get_for_question(survey_id, question_id)
         tally = {}
-        for r in responses:
-            for opt in r.get('selected_options', []):
-                tally[opt] = tally.get(opt, 0) + 1
+        for response in responses:
+            for option in response.get('selected_options', []):
+                tally[option] = tally.get(option, 0) + 1
         return tally
 
     @staticmethod
     def clear_for_survey(survey_id):
-        from app import db
-        if db:
-            docs = db.collection('surveys').document(survey_id).collection('responses').stream()
-            batch = db.batch()
-            count = 0
-            for doc in docs:
-                batch.delete(doc.reference)
-                count += 1
-                if count >= 400: # Firestore batch limit is 500
-                    batch.commit()
-                    batch = db.batch()
-                    count = 0
-            batch.commit()
-        else:
-            # Clear mock responses
-            keys_to_delete = [k for k in _mock_responses.keys() if k.startswith(f"{survey_id}_")]
-            for k in keys_to_delete:
-                del _mock_responses[k]
+        ResponseRecord.query.filter_by(survey_id=survey_id).delete()
+        db.session.commit()
 
     @staticmethod
     def count_for_survey(survey_id):
-        from app import db
-        if db:
-            # Note: For large collections, aggregation queries are better but this is fine for MVP
-            docs = db.collection('surveys').document(survey_id).collection('responses').stream()
-            return sum(1 for _ in docs)
-        else:
-            return sum(len(v) for k, v in _mock_responses.items() if k.startswith(f"{survey_id}_"))
+        return ResponseRecord.query.filter_by(survey_id=survey_id).count()
 
     @staticmethod
     def get_participants(survey_id):
-        """Returns a list of unique participants who have responded to the survey."""
-        from app import db
-        if not db:
-            participants = {}
-            for key, responses in _mock_responses.items():
-                if key.startswith(f"{survey_id}_"):
-                    for r in responses.values():
-                        pid = r['participant_id']
-                        if pid not in participants:
-                            participants[pid] = {
-                                'id': pid,
-                                'name': r.get('participant_name') or "Anónimo",
-                                'company': r.get('participant_company') or "N/A"
-                            }
-            return list(participants.values())
-        
-        docs = db.collection('surveys').document(survey_id).collection('responses').stream()
+        records = ResponseRecord.query.filter_by(survey_id=survey_id).all()
         participants = {}
-        for doc in docs:
-            r = doc.to_dict()
-            pid = r['participant_id']
+        for record in records:
+            pid = record.participant_id
             if pid not in participants:
                 participants[pid] = {
                     'id': pid,
-                    'name': r.get('participant_name') or "Anónimo",
-                    'company': r.get('participant_company') or "N/A"
+                    'name': record.participant_name or 'Anónimo',
+                    'company': record.participant_company or 'N/A',
                 }
         return list(participants.values())
 
     @staticmethod
     def get_for_participant(survey_id, participant_id):
-        """Returns all responses from a specific participant in a survey."""
-        from app import db
-        if not db:
-            resp_list = []
-            for key, responses in _mock_responses.items():
-                if key.startswith(f"{survey_id}_"):
-                    for r in responses.values():
-                        if r['participant_id'] == participant_id:
-                            resp_list.append(r)
-            return resp_list
-            
-        docs = (db.collection('surveys').document(survey_id)
-                .collection('responses')
-                .where('participant_id', '==', participant_id).stream())
-        return [doc.to_dict() for doc in docs]
+        records = ResponseRecord.query.filter_by(survey_id=survey_id, participant_id=participant_id).all()
+        return [record.to_dict() for record in records]

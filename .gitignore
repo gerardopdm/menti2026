@@ -14,7 +14,11 @@ build/
 # Entorno y secretos
 .env
 .env.*
+!.env.example
 docs/credenciales.md
+
+# Base de datos SQLite local
+instance/
 
 # IDE y herramientas
 .cursor/

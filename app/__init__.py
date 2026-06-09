@@ -1,24 +1,24 @@
-from flask import Flask
-from config import Config
-from google.cloud import firestore
+import os
 
-db = None
+from flask import Flask
+from flask_sqlalchemy import SQLAlchemy
+
+from config import Config
+
+db = SQLAlchemy()
+
 
 def create_app(config_class=Config):
-    app = Flask(__name__)
+    app = Flask(__name__, instance_relative_config=True)
     app.config.from_object(config_class)
 
-    global db
-    # Initialize Firestore client
-    try:
-        if app.config['FIRESTORE_PROJECT_ID']:
-            db = firestore.Client(project=app.config['FIRESTORE_PROJECT_ID'])
-        else:
-            # Fallback for local development
-            db = firestore.Client()
-    except Exception as e:
-        print(f"Warning: Could not initialize Firestore: {e}")
-        db = None # Ensure db is None if initialization fails
+    os.makedirs(app.instance_path, exist_ok=True)
+
+    db.init_app(app)
+
+    with app.app_context():
+        from app.models import survey as _survey_models  # noqa: F401
+        db.create_all()
 
     from app.main import bp as main_bp
     app.register_blueprint(main_bp)

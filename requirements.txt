@@ -1,5 +1,5 @@
 flask
-google-cloud-firestore
+flask-sqlalchemy
 python-dotenv
 flask-socketio
 gunicorn
