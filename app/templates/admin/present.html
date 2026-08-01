@@ -319,7 +319,7 @@
     </style>
 </head>
 <body>
-    <div x-data="presenter()" x-init="init()">
+    <div x-data="presenter()" x-init="init()" @keydown.window="onKeydown($event)">
 
         <!-- Top Bar -->
         <div class="topbar">
@@ -342,8 +342,8 @@
                 {% if active_question %}
                 <!-- Navigation Controls -->
                 <div style="display: flex; align-items: center; gap: 0.4rem; margin-right: 0.75rem; background: rgba(0,0,0,0.05); padding: 0.25rem 0.3rem; border-radius: 9999px; border: 1px solid rgba(0,0,0,0.05);">
-                    <form action="{{ url_for('admin.prev_question', survey_id=survey.id) }}" method="POST" style="display:inline;">
-                        <button type="submit" class="tb-btn" title="Anterior" {% if active_index <= 0 %}disabled{% endif %} style="border-radius: 9999px; padding: 0.3rem 0.6rem; background: transparent;">
+                    <form id="form-prev" action="{{ url_for('admin.prev_question', survey_id=survey.id) }}" method="POST" style="display:inline;">
+                        <button type="submit" class="tb-btn" title="Anterior (←)" {% if active_index <= 0 %}disabled{% endif %} style="border-radius: 9999px; padding: 0.3rem 0.6rem; background: transparent;">
                             <i class="fa-solid fa-chevron-left"></i>
                         </button>
                     </form>
@@ -352,8 +352,8 @@
                         {{ active_index + 1 }} / {{ questions | length }}
                     </span>
                     
-                    <form action="{{ url_for('admin.next_question', survey_id=survey.id) }}" method="POST" style="display:inline;">
-                        <button type="submit" class="tb-btn tb-btn--start" title="Siguiente"
+                    <form id="form-next" action="{{ url_for('admin.next_question', survey_id=survey.id) }}" method="POST" style="display:inline;">
+                        <button type="submit" class="tb-btn tb-btn--start" title="Siguiente (→)"
                                 {% if active_index >= questions | length - 1 %}disabled{% endif %} style="border-radius: 9999px; padding: 0.35rem 1rem;">
                             Siguiente <i class="fa-solid fa-chevron-right"></i>
                         </button>
@@ -532,6 +532,10 @@
             chartType: '{{ active_question.chart_type if active_question else "bar_vertical" }}',
             chartLabels: {{ active_question.options | tojson if active_question else '[]' }},
             chartData: [],
+            isLive: {{ 'true' if active_question else 'false' }},
+            canGoPrev: {{ 'true' if active_question and active_index > 0 else 'false' }},
+            canGoNext: {{ 'true' if active_question and active_index < (questions|length) - 1 else 'false' }},
+            navigating: false,
 
             init() {
                 {% if active_question %}
@@ -544,6 +548,39 @@
                 this.createChart();
                 this.startPolling();
                 {% endif %}
+            },
+
+            onKeydown(event) {
+                if (!this.isLive || this.navigating || this.showNavigationModal) return;
+
+                const tag = (event.target && event.target.tagName) || '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (event.target && event.target.isContentEditable)) {
+                    return;
+                }
+
+                const goPrev = event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'PageUp';
+                const goNext = event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'PageDown';
+
+                if (!goPrev && !goNext) return;
+
+                event.preventDefault();
+
+                if (goPrev && this.canGoPrev) {
+                    this.submitNav('form-prev');
+                } else if (goNext && this.canGoNext) {
+                    this.submitNav('form-next');
+                }
+            },
+
+            submitNav(formId) {
+                const form = document.getElementById(formId);
+                if (!form) return;
+                this.navigating = true;
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
             },
 
             createChart() {

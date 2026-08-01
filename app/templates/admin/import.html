@@ -86,18 +86,129 @@
             </div>
         </form>
     </div>
+
+    <div class="import-example">
+        <div class="import-example__header">
+            <div>
+                <h2 class="import-example__title">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    Ejemplo de formato JSON
+                </h2>
+                <p class="import-example__subtitle">
+                    Incluye una pregunta por cada tipo de gráfica:
+                    <span class="import-chip"><i class="fa-solid fa-chart-pie"></i> pie</span>
+                    <span class="import-chip"><i class="fa-solid fa-chart-column"></i> bar_vertical</span>
+                    <span class="import-chip"><i class="fa-solid fa-chart-bar"></i> bar_horizontal</span>
+                </p>
+            </div>
+            <div class="import-example__actions">
+                <button type="button" class="import-example-btn" @click="copyExample()" :class="{ 'is-copied': exampleCopied }">
+                    <i class="fa-solid" :class="exampleCopied ? 'fa-check' : 'fa-copy'"></i>
+                    <span x-text="exampleCopied ? 'Copiado' : 'Copiar'"></span>
+                </button>
+                <button type="button" class="import-example-btn import-example-btn--primary" @click="useExample()">
+                    <i class="fa-solid fa-arrow-up"></i>
+                    Usar este ejemplo
+                </button>
+            </div>
+        </div>
+
+        <div class="import-example__legend">
+            <div class="import-legend-item">
+                <strong>single_choice</strong>
+                <span>Opción única</span>
+            </div>
+            <div class="import-legend-item">
+                <strong>multiple_choice</strong>
+                <span>Opción múltiple</span>
+            </div>
+            <div class="import-legend-item">
+                <strong>chart_type</strong>
+                <span>pie · bar_vertical · bar_horizontal</span>
+            </div>
+        </div>
+
+        <pre class="import-example__code" x-ref="exampleCode" x-text="exampleJson"></pre>
+    </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
 function importManager() {
+    const exampleObject = {
+        format: 'menti2026-survey',
+        version: 1,
+        exported_at: '2026-08-01T12:00:00Z',
+        survey: {
+            title: 'Ejemplo: Feedback del evento',
+            require_participant_info: false,
+            access_code: null
+        },
+        questions: [
+            {
+                text: '¿Qué te pareció el evento en general?',
+                type: 'single_choice',
+                chart_type: 'pie',
+                options: ['Excelente', 'Bueno', 'Regular', 'Malo']
+            },
+            {
+                text: '¿Qué temas te interesan más?',
+                type: 'multiple_choice',
+                chart_type: 'bar_vertical',
+                options: ['Inteligencia Artificial', 'Cloud', 'Ciberseguridad', 'Datos']
+            },
+            {
+                text: '¿Cómo calificarías la organización logística?',
+                type: 'single_choice',
+                chart_type: 'bar_horizontal',
+                options: ['Muy bien', 'Bien', 'Regular', 'Mal']
+            }
+        ]
+    };
+
     return {
         jsonText: '',
         fileName: '',
+        exampleCopied: false,
+        exampleJson: JSON.stringify(exampleObject, null, 2),
+
         get canSubmit() {
             return this.jsonText.trim().length > 0 || this.fileName.length > 0;
         },
+
+        useExample() {
+            this.jsonText = this.exampleJson;
+            this.fileName = '';
+            const fileInput = document.getElementById('json_file');
+            if (fileInput) fileInput.value = '';
+            const area = document.getElementById('json_payload');
+            if (area) {
+                area.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                area.focus();
+            }
+        },
+
+        async copyExample() {
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(this.exampleJson);
+                } else if (this.$refs.exampleCode) {
+                    const range = document.createRange();
+                    range.selectNodeContents(this.$refs.exampleCode);
+                    const selection = window.getSelection();
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                    document.execCommand('copy');
+                    selection.removeAllRanges();
+                }
+                this.exampleCopied = true;
+                setTimeout(() => { this.exampleCopied = false; }, 2000);
+            } catch (err) {
+                alert('No se pudo copiar automáticamente. Selecciona el texto del ejemplo y usa Ctrl+C.');
+            }
+        },
+
         onFileSelected(event) {
             const file = event.target.files && event.target.files[0];
             this.fileName = file ? file.name : '';
@@ -115,7 +226,7 @@ function importManager() {
 
 {% block extra_css %}
 <style>
-    .import-page { max-width: 720px; margin: 0 auto; }
+    .import-page { max-width: 760px; margin: 0 auto; }
     .import-nav { margin-bottom: 1.25rem; }
     .import-back {
         display: inline-flex; align-items: center; gap: 0.5rem;
@@ -127,6 +238,7 @@ function importManager() {
     .import-card {
         background: white; border: 1px solid #e2e8f0; border-radius: 1rem;
         box-shadow: 0 10px 15px -3px rgba(0,0,0,0.08); overflow: hidden;
+        margin-bottom: 1.25rem;
     }
     .import-card__header {
         display: flex; gap: 1rem; align-items: flex-start;
@@ -205,6 +317,71 @@ function importManager() {
         box-shadow: 0 6px 18px rgba(14,165,233,0.4);
     }
     .import-btn-submit:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+
+    .import-example {
+        background: white; border: 1px solid #e2e8f0; border-radius: 1rem;
+        box-shadow: 0 10px 15px -3px rgba(0,0,0,0.06); overflow: hidden;
+    }
+    .import-example__header {
+        display: flex; justify-content: space-between; align-items: flex-start;
+        gap: 1rem; flex-wrap: wrap;
+        padding: 1.25rem 1.5rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0;
+    }
+    .import-example__title {
+        font-size: 1.05rem; font-weight: 700; color: #0f172a;
+        display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem;
+    }
+    .import-example__title i { color: #0ea5e9; }
+    .import-example__subtitle {
+        font-size: 0.82rem; color: #64748b; line-height: 1.6;
+        display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
+    }
+    .import-chip {
+        display: inline-flex; align-items: center; gap: 0.3rem;
+        padding: 0.15rem 0.5rem; border-radius: 9999px;
+        background: #e0f2fe; color: #0369a1; font-size: 0.72rem; font-weight: 600;
+        font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    }
+    .import-example__actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .import-example-btn {
+        display: inline-flex; align-items: center; gap: 0.4rem;
+        padding: 0.5rem 0.9rem; border-radius: 0.5rem;
+        border: 1px solid #e2e8f0; background: white; color: #334155;
+        font-weight: 600; font-size: 0.8rem; cursor: pointer; transition: all 200ms;
+    }
+    .import-example-btn:hover { background: #f1f5f9; }
+    .import-example-btn.is-copied { background: #ecfdf5; border-color: #a7f3d0; color: #059669; }
+    .import-example-btn--primary {
+        background: #f0f9ff; border-color: #bae6fd; color: #0284c7;
+    }
+    .import-example-btn--primary:hover { background: #e0f2fe; }
+
+    .import-example__legend {
+        display: grid; grid-template-columns: 1fr; gap: 0.5rem;
+        padding: 0.85rem 1.5rem; border-bottom: 1px solid #e2e8f0; background: white;
+    }
+    @media (min-width: 640px) {
+        .import-example__legend { grid-template-columns: repeat(3, 1fr); }
+    }
+    .import-legend-item {
+        display: flex; flex-direction: column; gap: 0.15rem;
+        padding: 0.55rem 0.7rem; border-radius: 0.5rem; background: #f8fafc;
+        border: 1px solid #e2e8f0;
+    }
+    .import-legend-item strong {
+        font-size: 0.75rem; color: #0284c7;
+        font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    }
+    .import-legend-item span { font-size: 0.75rem; color: #64748b; }
+
+    .import-example__code {
+        margin: 0; padding: 1.25rem 1.5rem;
+        font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+        font-size: 0.75rem; line-height: 1.55; color: #1e293b;
+        background: #0f172a; color: #e2e8f0;
+        overflow-x: auto; white-space: pre;
+    }
+
     [x-cloak] { display: none !important; }
 </style>
 {% endblock %}
