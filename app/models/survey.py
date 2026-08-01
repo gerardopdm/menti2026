@@ -290,6 +290,50 @@ class Survey:
             )
         return survey
 
+    @staticmethod
+    def apply_import(survey_id, data, mode='append'):
+        """
+        Aplica una plantilla JSON a una encuesta existente.
+        mode='append'  → añade las preguntas al final
+        mode='replace' → sobrescribe título/ajustes y reemplaza todas las preguntas
+        """
+        survey = Survey.get_by_id(survey_id)
+        if not survey:
+            raise SurveyImportError('Encuesta no encontrada.')
+
+        if mode not in ('append', 'replace'):
+            raise SurveyImportError('Modo de importación no válido.')
+
+        survey_meta, questions = Survey.validate_import_payload(data)
+
+        if mode == 'append' and not questions:
+            raise SurveyImportError('El JSON no incluye preguntas para añadir.')
+
+        if mode == 'replace':
+            Response.clear_for_survey(survey_id)
+            Question.delete_all_for_survey(survey_id)
+            Survey.update(survey_id, {
+                'title': survey_meta['title'],
+                'require_participant_info': survey_meta['require_participant_info'],
+                'status': 'standby',
+                'active_question_index': -1,
+            })
+            start_order = 0
+        else:
+            start_order = len(Question.get_for_survey(survey_id))
+
+        for offset, question in enumerate(questions):
+            Question.add(
+                survey_id,
+                question['text'],
+                question['type'],
+                question['chart_type'],
+                question['options'],
+                start_order + offset,
+            )
+
+        return Survey.get_by_id(survey_id), len(questions)
+
 
 class Question:
     @staticmethod
@@ -339,6 +383,13 @@ class Question:
         if record:
             db.session.delete(record)
             db.session.commit()
+
+    @staticmethod
+    def delete_all_for_survey(survey_id):
+        records = QuestionRecord.query.filter_by(survey_id=survey_id).all()
+        for record in records:
+            db.session.delete(record)
+        db.session.commit()
 
     @staticmethod
     def reorder(survey_id, ordered_ids):

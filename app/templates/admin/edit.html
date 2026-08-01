@@ -185,12 +185,12 @@
                         <i class="fa-solid fa-file-export"></i>
                         Exportar JSON
                     </button>
-                    <a href="{{ url_for('admin.import_survey') }}" class="btn-import-json">
+                    <button @click="openImportModal()" type="button" class="btn-import-json">
                         <i class="fa-solid fa-file-import"></i>
-                        Importar otra
-                    </a>
+                        Importar JSON
+                    </button>
                     <p class="edit-sidebar-small-text">
-                        Copia el diseño de esta encuesta para guardarlo o reutilizarlo después.
+                        Importa preguntas a esta encuesta (añadir o sobrescribir), sin crear una nueva.
                     </p>
                 </div>
             </div>
@@ -476,6 +476,112 @@
         </div>
     </div>
 
+    <!-- ─── MODAL: Import JSON ─── -->
+    <div x-show="showImportModal" class="edit-modal-overlay" x-cloak
+         x-transition:enter="ease-out duration-300"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         @keydown.escape.window="showImportModal = false">
+
+        <div class="edit-modal-panel edit-modal-panel--wide"
+             @click.away="showImportModal = false"
+             x-show="showImportModal"
+             x-transition:enter="ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-4 scale-95"
+             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+             x-transition:leave="ease-in duration-200"
+             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+             x-transition:leave-end="opacity-0 translate-y-4 scale-95">
+
+            <div class="edit-modal-header">
+                <div>
+                    <h3 class="edit-modal-title">Importar JSON en esta encuesta</h3>
+                    <p class="edit-modal-subtitle">Las preguntas se aplican a la encuesta actual. No se crea una encuesta nueva.</p>
+                </div>
+                <button type="button" @click="showImportModal = false" class="edit-modal-close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form action="{{ url_for('admin.import_into_survey', survey_id=survey.id) }}"
+                  method="POST" enctype="multipart/form-data" class="edit-modal-form"
+                  @submit="confirmImport($event)">
+
+                <div class="edit-form-group">
+                    <label class="edit-form-label">
+                        <i class="fa-solid fa-sliders"></i>
+                        Modo de importación
+                    </label>
+                    <div class="import-mode-grid">
+                        <label class="import-mode-option" :class="{ 'is-active': importMode === 'append' }">
+                            <input type="radio" name="import_mode" value="append" x-model="importMode">
+                            <span class="import-mode-option__title">
+                                <i class="fa-solid fa-plus"></i>
+                                Añadir preguntas
+                            </span>
+                            <span class="import-mode-option__text">
+                                Conserva título, código y preguntas actuales. Agrega las del JSON al final.
+                            </span>
+                        </label>
+                        <label class="import-mode-option import-mode-option--danger" :class="{ 'is-active': importMode === 'replace' }">
+                            <input type="radio" name="import_mode" value="replace" x-model="importMode">
+                            <span class="import-mode-option__title">
+                                <i class="fa-solid fa-rotate"></i>
+                                Sobrescribir encuesta
+                            </span>
+                            <span class="import-mode-option__text">
+                                Reemplaza título, ajustes y todas las preguntas. Borra las respuestas existentes.
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="edit-form-group">
+                    <div class="import-json-label-row">
+                        <label class="edit-form-label" for="import_json_payload">
+                            <i class="fa-solid fa-code"></i>
+                            JSON de la plantilla
+                        </label>
+                        <button type="button" class="import-use-example" @click="useImportExample()">
+                            Usar ejemplo
+                        </button>
+                    </div>
+                    <textarea name="json_payload" id="import_json_payload" class="export-json-textarea"
+                              rows="12" x-model="importJsonText" required
+                              placeholder='{"format":"menti2026-survey","version":1,...}'
+                              spellcheck="false"></textarea>
+                </div>
+
+                <div class="edit-form-group">
+                    <label class="edit-form-label" for="import_json_file">
+                        <i class="fa-solid fa-upload"></i>
+                        O subir archivo .json
+                    </label>
+                    <input type="file" name="json_file" id="import_json_file" accept=".json,application/json"
+                           class="import-file-input" @change="onImportFileSelected($event)">
+                    <p class="edit-sidebar-small-text" x-show="importFileName" x-cloak style="margin-top:0.5rem;">
+                        Archivo: <strong x-text="importFileName"></strong>
+                    </p>
+                </div>
+
+                <div class="edit-modal-footer">
+                    <button type="button" @click="showImportModal = false" class="edit-btn-cancel">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="edit-btn-save"
+                            :class="{ 'edit-btn-save--danger': importMode === 'replace' }"
+                            :disabled="!canImport">
+                        <i class="fa-solid" :class="importMode === 'replace' ? 'fa-rotate' : 'fa-plus'"></i>
+                        <span x-text="importMode === 'replace' ? 'Sobrescribir' : 'Añadir preguntas'"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Reorder Toast -->
     <div x-show="reorderToast" x-cloak
          x-transition:enter="ease-out duration-300"
@@ -496,12 +602,47 @@
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
 <script>
 function questionManager() {
+    const importExample = {
+        format: 'menti2026-survey',
+        version: 1,
+        exported_at: '2026-08-01T12:00:00Z',
+        survey: {
+            title: 'Ejemplo: Feedback del evento',
+            require_participant_info: false,
+            access_code: null
+        },
+        questions: [
+            {
+                text: '¿Qué te pareció el evento en general?',
+                type: 'single_choice',
+                chart_type: 'pie',
+                options: ['Excelente', 'Bueno', 'Regular', 'Malo']
+            },
+            {
+                text: '¿Qué temas te interesan más?',
+                type: 'multiple_choice',
+                chart_type: 'bar_vertical',
+                options: ['Inteligencia Artificial', 'Cloud', 'Ciberseguridad', 'Datos']
+            },
+            {
+                text: '¿Cómo calificarías la organización logística?',
+                type: 'single_choice',
+                chart_type: 'bar_horizontal',
+                options: ['Muy bien', 'Bien', 'Regular', 'Mal']
+            }
+        ]
+    };
+
     return {
         showModal: false,
         showClearModal: false,
         showSettingsModal: false,
         showExportModal: false,
+        showImportModal: false,
         copied: false,
+        importMode: 'append',
+        importJsonText: '',
+        importFileName: '',
         isEditing: false,
         editingId: null,
         reorderToast: false,
@@ -512,6 +653,10 @@ function questionManager() {
             options: ''
         },
 
+        get canImport() {
+            return this.importJsonText.trim().length > 0 || this.importFileName.length > 0;
+        },
+
         openSettingsModal() {
             this.showSettingsModal = true;
         },
@@ -519,6 +664,41 @@ function questionManager() {
         openExportModal() {
             this.copied = false;
             this.showExportModal = true;
+        },
+
+        openImportModal() {
+            this.importMode = 'append';
+            this.importJsonText = '';
+            this.importFileName = '';
+            const fileInput = document.getElementById('import_json_file');
+            if (fileInput) fileInput.value = '';
+            this.showImportModal = true;
+        },
+
+        useImportExample() {
+            this.importJsonText = JSON.stringify(importExample, null, 2);
+            this.importFileName = '';
+            const fileInput = document.getElementById('import_json_file');
+            if (fileInput) fileInput.value = '';
+        },
+
+        onImportFileSelected(event) {
+            const file = event.target.files && event.target.files[0];
+            this.importFileName = file ? file.name : '';
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                this.importJsonText = String(reader.result || '');
+            };
+            reader.readAsText(file, 'UTF-8');
+        },
+
+        confirmImport(event) {
+            if (this.importMode !== 'replace') return;
+            const ok = confirm(
+                '¿Sobrescribir esta encuesta?\n\nSe reemplazarán título, ajustes y preguntas, y se borrarán todas las respuestas.'
+            );
+            if (!ok) event.preventDefault();
         },
 
         async copyExportJson() {
@@ -952,6 +1132,7 @@ function questionManager() {
         width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
         padding: 0.65rem; border-radius: 0.5rem; font-weight: 700; font-size: 0.85rem;
         cursor: pointer; transition: all 200ms; text-decoration: none; box-sizing: border-box;
+        font-family: inherit;
     }
     .btn-export-json {
         background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd; margin-bottom: 0.5rem;
@@ -968,7 +1149,7 @@ function questionManager() {
         font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
         font-size: 0.78rem; line-height: 1.5; color: #1e293b;
         background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0.75rem;
-        padding: 1rem; resize: vertical; min-height: 280px;
+        padding: 1rem; resize: vertical; min-height: 220px;
     }
     .export-json-textarea:focus {
         outline: none; border-color: #0ea5e9;
@@ -977,6 +1158,49 @@ function questionManager() {
     .export-modal-footer { flex-wrap: wrap; }
     .export-download-btn {
         display: inline-flex; align-items: center; gap: 0.4rem; text-decoration: none;
+    }
+
+    .import-mode-grid {
+        display: grid; grid-template-columns: 1fr; gap: 0.65rem;
+    }
+    @media (min-width: 640px) {
+        .import-mode-grid { grid-template-columns: 1fr 1fr; }
+    }
+    .import-mode-option {
+        display: flex; flex-direction: column; gap: 0.35rem;
+        padding: 0.85rem; border: 1.5px solid #e2e8f0; border-radius: 0.75rem;
+        background: #f8fafc; cursor: pointer; transition: all 200ms;
+    }
+    .import-mode-option input { position: absolute; opacity: 0; pointer-events: none; }
+    .import-mode-option.is-active {
+        border-color: #0ea5e9; background: #f0f9ff;
+        box-shadow: 0 0 0 3px rgba(14,165,233,0.12);
+    }
+    .import-mode-option--danger.is-active {
+        border-color: #e11d48; background: #fff1f2;
+        box-shadow: 0 0 0 3px rgba(225,29,72,0.1);
+    }
+    .import-mode-option__title {
+        display: flex; align-items: center; gap: 0.4rem;
+        font-size: 0.85rem; font-weight: 700; color: #0f172a;
+    }
+    .import-mode-option__title i { color: #0284c7; }
+    .import-mode-option--danger .import-mode-option__title i { color: #e11d48; }
+    .import-mode-option__text { font-size: 0.75rem; color: #64748b; line-height: 1.35; }
+    .import-json-label-row {
+        display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+        margin-bottom: 0.5rem;
+    }
+    .import-json-label-row .edit-form-label { margin-bottom: 0; }
+    .import-use-example {
+        border: 1px solid #bae6fd; background: #f0f9ff; color: #0284c7;
+        border-radius: 0.4rem; padding: 0.3rem 0.65rem; font-size: 0.75rem;
+        font-weight: 600; cursor: pointer; font-family: inherit; transition: all 200ms;
+    }
+    .import-use-example:hover { background: #e0f2fe; }
+    .import-file-input {
+        width: 100%; padding: 0.65rem; border: 1px dashed #cbd5e1; border-radius: 0.6rem;
+        background: #f8fafc; font-size: 0.82rem; color: #475569;
     }
 </style>
 {% endblock %}

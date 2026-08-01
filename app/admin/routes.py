@@ -154,6 +154,52 @@ def edit(survey_id):
         export_json=export_json,
     )
 
+
+@bp.route('/edit/<survey_id>/import', methods=['POST'])
+def import_into_survey(survey_id):
+    """Importa JSON en la encuesta actual: añadir preguntas o sobrescribir."""
+    survey = Survey.get_by_id(survey_id)
+    if not survey:
+        flash('Encuesta no encontrada.')
+        return redirect(url_for('admin.dashboard'))
+
+    mode = (request.form.get('import_mode') or 'append').strip()
+    raw = (request.form.get('json_payload') or '').strip()
+    uploaded = request.files.get('json_file')
+    if uploaded and uploaded.filename:
+        try:
+            raw = uploaded.read().decode('utf-8-sig').strip()
+        except UnicodeDecodeError:
+            flash('El archivo debe estar en UTF-8.')
+            return redirect(url_for('admin.edit', survey_id=survey_id))
+
+    if not raw:
+        flash('Pega el JSON o sube un archivo .json.')
+        return redirect(url_for('admin.edit', survey_id=survey_id))
+
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        flash(f'JSON inválido: {exc.msg} (línea {exc.lineno}).')
+        return redirect(url_for('admin.edit', survey_id=survey_id))
+
+    try:
+        updated, count = Survey.apply_import(survey_id, data, mode=mode)
+    except SurveyImportError as exc:
+        flash(str(exc))
+        return redirect(url_for('admin.edit', survey_id=survey_id))
+
+    if mode == 'replace':
+        flash(
+            f'Encuesta sobrescrita con {count} pregunta{"s" if count != 1 else ""}. '
+            'Se eliminaron las respuestas anteriores.'
+        )
+    else:
+        flash(f'Se añadieron {count} pregunta{"s" if count != 1 else ""} a la encuesta.')
+
+    return redirect(url_for('admin.edit', survey_id=updated['id']))
+
+
 @bp.route('/edit/<survey_id>/add_question', methods=['POST'])
 def add_question(survey_id):
     text = request.form.get('text')
