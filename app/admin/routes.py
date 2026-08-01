@@ -1,7 +1,9 @@
-from flask import render_template, request, redirect, url_for, flash, jsonify, session, current_app
+from flask import render_template, request, redirect, url_for, flash, jsonify, session, current_app, Response as FlaskResponse
 from app.admin import bp
-from app.models.survey import Survey, Question, Response
+from app.models.survey import Survey, Question, Response, SurveyImportError
+import json
 import random
+import re
 import string
 
 @bp.before_request
@@ -63,16 +65,94 @@ def create():
     
     return render_template('admin/create.html')
 
+
+def _safe_filename(title):
+    slug = re.sub(r'[^\w\s-]', '', title, flags=re.UNICODE).strip().lower()
+    slug = re.sub(r'[\s_-]+', '-', slug)[:60].strip('-') or 'encuesta'
+    return f'{slug}.json'
+
+
+@bp.route('/export/<survey_id>')
+def export_survey(survey_id):
+    """Devuelve la plantilla JSON de la encuesta (vista o descarga)."""
+    payload = Survey.export_template(survey_id)
+    if not payload:
+        flash('Encuesta no encontrada.')
+        return redirect(url_for('admin.dashboard'))
+
+    pretty = json.dumps(payload, ensure_ascii=False, indent=2)
+    if request.args.get('download') == '1':
+        filename = _safe_filename(payload['survey']['title'])
+        return FlaskResponse(
+            pretty,
+            mimetype='application/json; charset=utf-8',
+            headers={
+                'Content-Disposition': f'attachment; filename="{filename}"',
+            },
+        )
+    return FlaskResponse(pretty, mimetype='application/json; charset=utf-8')
+
+
+@bp.route('/import', methods=['GET', 'POST'])
+def import_survey():
+    """Importa una encuesta desde plantilla JSON (pegar o subir archivo)."""
+    if request.method == 'GET':
+        return render_template('admin/import.html')
+
+    raw = (request.form.get('json_payload') or '').strip()
+    uploaded = request.files.get('json_file')
+    if uploaded and uploaded.filename:
+        try:
+            raw = uploaded.read().decode('utf-8-sig').strip()
+        except UnicodeDecodeError:
+            flash('El archivo debe estar en UTF-8.')
+            return redirect(url_for('admin.import_survey'))
+
+    if not raw:
+        flash('Pega el JSON o sube un archivo .json.')
+        return redirect(url_for('admin.import_survey'))
+
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        flash(f'JSON inválido: {exc.msg} (línea {exc.lineno}).')
+        return redirect(url_for('admin.import_survey'))
+
+    custom_code = (request.form.get('access_code') or '').strip() or None
+    try:
+        Survey.validate_import_payload(data)
+        code = custom_code
+        if not code:
+            code = (data.get('survey') or {}).get('access_code')
+        if not code:
+            code = generate_access_code()
+        survey = Survey.import_template(data, access_code=code)
+    except SurveyImportError as exc:
+        flash(str(exc))
+        return redirect(url_for('admin.import_survey'))
+
+    flash(f'Encuesta "{survey["title"]}" importada. Código: {survey["access_code"]}')
+    return redirect(url_for('admin.edit', survey_id=survey['id']))
+
+
 @bp.route('/edit/<survey_id>')
 def edit(survey_id):
     survey = Survey.get_by_id(survey_id)
     if not survey:
         flash('Encuesta no encontrada.')
         return redirect(url_for('admin.dashboard'))
-    
+
     questions = Question.get_for_survey(survey_id)
     response_count = Response.count_for_survey(survey_id)
-    return render_template('admin/edit.html', survey=survey, questions=questions, response_count=response_count)
+    export_payload = Survey.export_template(survey_id)
+    export_json = json.dumps(export_payload, ensure_ascii=False, indent=2) if export_payload else ''
+    return render_template(
+        'admin/edit.html',
+        survey=survey,
+        questions=questions,
+        response_count=response_count,
+        export_json=export_json,
+    )
 
 @bp.route('/edit/<survey_id>/add_question', methods=['POST'])
 def add_question(survey_id):

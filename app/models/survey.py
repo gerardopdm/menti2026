@@ -1,7 +1,17 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app import db
+
+
+SURVEY_EXPORT_FORMAT = 'menti2026-survey'
+SURVEY_EXPORT_VERSION = 1
+SUPPORTED_QUESTION_TYPES = frozenset({'single_choice', 'multiple_choice'})
+SUPPORTED_CHART_TYPES = frozenset({'pie', 'bar_vertical', 'bar_horizontal'})
+
+
+class SurveyImportError(ValueError):
+    """Payload JSON de encuesta inválido o incompatible."""
 
 
 class SurveyRecord(db.Model):
@@ -136,6 +146,149 @@ class Survey:
         if record:
             db.session.delete(record)
             db.session.commit()
+
+    @staticmethod
+    def export_template(survey_id):
+        """Serializa la encuesta como plantilla JSON (sin IDs, estado ni votos)."""
+        survey = Survey.get_by_id(survey_id)
+        if not survey:
+            return None
+
+        questions = Question.get_for_survey(survey_id)
+        return {
+            'format': SURVEY_EXPORT_FORMAT,
+            'version': SURVEY_EXPORT_VERSION,
+            'exported_at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'survey': {
+                'title': survey['title'],
+                'require_participant_info': bool(survey.get('require_participant_info', False)),
+                'access_code': None,
+            },
+            'questions': [
+                {
+                    'text': q['text'],
+                    'type': q['type'],
+                    'chart_type': q.get('chart_type') or 'pie',
+                    'options': list(q.get('options') or []),
+                }
+                for q in questions
+            ],
+        }
+
+    @staticmethod
+    def validate_import_payload(data):
+        """Valida el JSON de plantilla. Devuelve (survey_meta, questions) o lanza SurveyImportError."""
+        if not isinstance(data, dict):
+            raise SurveyImportError('El JSON debe ser un objeto.')
+
+        if data.get('format') != SURVEY_EXPORT_FORMAT:
+            raise SurveyImportError(
+                f'Formato no reconocido. Se espera "{SURVEY_EXPORT_FORMAT}".'
+            )
+
+        version = data.get('version')
+        if version != SURVEY_EXPORT_VERSION:
+            raise SurveyImportError(
+                f'Versión no soportada ({version!r}). Se espera {SURVEY_EXPORT_VERSION}.'
+            )
+
+        survey_meta = data.get('survey')
+        if not isinstance(survey_meta, dict):
+            raise SurveyImportError('Falta el objeto "survey".')
+
+        title = (survey_meta.get('title') or '').strip()
+        if not title:
+            raise SurveyImportError('El título de la encuesta es obligatorio.')
+
+        require_info = bool(survey_meta.get('require_participant_info', False))
+        raw_code = survey_meta.get('access_code')
+        access_code = None
+        if raw_code is not None and str(raw_code).strip():
+            access_code = str(raw_code).strip()
+
+        questions_raw = data.get('questions')
+        if questions_raw is None:
+            questions_raw = []
+        if not isinstance(questions_raw, list):
+            raise SurveyImportError('El campo "questions" debe ser una lista.')
+
+        parsed_questions = []
+        for index, item in enumerate(questions_raw, start=1):
+            if not isinstance(item, dict):
+                raise SurveyImportError(f'La pregunta #{index} no es un objeto válido.')
+
+            text = (item.get('text') or '').strip()
+            if not text:
+                raise SurveyImportError(f'La pregunta #{index} no tiene texto.')
+
+            q_type = item.get('type') or 'single_choice'
+            if q_type not in SUPPORTED_QUESTION_TYPES:
+                raise SurveyImportError(
+                    f'La pregunta #{index} tiene un tipo no soportado: "{q_type}".'
+                )
+
+            chart_type = item.get('chart_type') or 'pie'
+            if chart_type not in SUPPORTED_CHART_TYPES:
+                raise SurveyImportError(
+                    f'La pregunta #{index} tiene un chart_type no soportado: "{chart_type}".'
+                )
+
+            options_raw = item.get('options') or []
+            if not isinstance(options_raw, list):
+                raise SurveyImportError(
+                    f'Las opciones de la pregunta #{index} deben ser una lista.'
+                )
+
+            options = []
+            seen = set()
+            for opt in options_raw:
+                label = str(opt).strip()
+                if not label or label in seen:
+                    continue
+                seen.add(label)
+                options.append(label)
+
+            if len(options) < 2:
+                raise SurveyImportError(
+                    f'La pregunta #{index} necesita al menos 2 opciones distintas.'
+                )
+
+            parsed_questions.append({
+                'text': text,
+                'type': q_type,
+                'chart_type': chart_type,
+                'options': options,
+            })
+
+        return {
+            'title': title,
+            'require_participant_info': require_info,
+            'access_code': access_code,
+        }, parsed_questions
+
+    @staticmethod
+    def import_template(data, access_code=None):
+        """Crea una encuesta nueva desde una plantilla JSON validada."""
+        survey_meta, questions = Survey.validate_import_payload(data)
+        code = access_code or survey_meta.get('access_code')
+        if not code:
+            raise SurveyImportError('Se requiere un código de acceso para importar.')
+
+        survey = Survey.create(
+            survey_meta['title'],
+            code,
+            survey_meta['require_participant_info'],
+        )
+        for order, question in enumerate(questions):
+            Question.add(
+                survey['id'],
+                question['text'],
+                question['type'],
+                question['chart_type'],
+                question['options'],
+                order,
+            )
+        return survey
 
 
 class Question:

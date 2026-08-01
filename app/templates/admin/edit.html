@@ -34,6 +34,9 @@
             </div>
 
             <div class="edit-hero__actions">
+                <button @click="openExportModal()" type="button" class="edit-btn-icon" title="Exportar JSON" style="background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.2); color: white;">
+                    <i class="fa-solid fa-file-export"></i>
+                </button>
                 <button @click="openSettingsModal()" type="button" class="edit-btn-icon" title="Ajustes de encuesta" style="background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.2); color: white;">
                     <i class="fa-solid fa-gear"></i>
                 </button>
@@ -169,6 +172,26 @@
                 <div class="edit-sidebar-note">
                     <i class="fa-solid fa-eye-slash"></i>
                     La encuesta es invisible para los participantes hasta que inicies la presentación.
+                </div>
+            </div>
+
+            <div class="edit-sidebar-card">
+                <div class="edit-sidebar-card__header">
+                    <i class="fa-solid fa-file-code"></i>
+                    <span>Plantilla JSON</span>
+                </div>
+                <div class="edit-sidebar-card__body">
+                    <button @click="openExportModal()" type="button" class="btn-export-json">
+                        <i class="fa-solid fa-file-export"></i>
+                        Exportar JSON
+                    </button>
+                    <a href="{{ url_for('admin.import_survey') }}" class="btn-import-json">
+                        <i class="fa-solid fa-file-import"></i>
+                        Importar otra
+                    </a>
+                    <p class="edit-sidebar-small-text">
+                        Copia el diseño de esta encuesta para guardarlo o reutilizarlo después.
+                    </p>
                 </div>
             </div>
 
@@ -401,6 +424,58 @@
         </div>
     </div>
 
+    <!-- ─── MODAL: Export JSON ─── -->
+    <div x-show="showExportModal" class="edit-modal-overlay" x-cloak
+         x-transition:enter="ease-out duration-300"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         @keydown.escape.window="showExportModal = false">
+
+        <div class="edit-modal-panel edit-modal-panel--wide"
+             @click.away="showExportModal = false"
+             x-show="showExportModal"
+             x-transition:enter="ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-4 scale-95"
+             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+             x-transition:leave="ease-in duration-200"
+             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+             x-transition:leave-end="opacity-0 translate-y-4 scale-95">
+
+            <div class="edit-modal-header">
+                <div>
+                    <h3 class="edit-modal-title">Exportar encuesta (JSON)</h3>
+                    <p class="edit-modal-subtitle">Copia este JSON o descárgalo como archivo para importarlo después.</p>
+                </div>
+                <button type="button" @click="showExportModal = false" class="edit-modal-close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="edit-modal-form">
+                <textarea class="export-json-textarea" readonly rows="16" x-ref="exportTextarea"
+                          spellcheck="false">{{ export_json }}</textarea>
+
+                <div class="edit-modal-footer export-modal-footer">
+                    <button type="button" @click="showExportModal = false" class="edit-btn-cancel">
+                        Cerrar
+                    </button>
+                    <a href="{{ url_for('admin.export_survey', survey_id=survey.id, download=1) }}"
+                       class="edit-btn-cancel export-download-btn">
+                        <i class="fa-solid fa-download"></i>
+                        Descargar
+                    </a>
+                    <button type="button" @click="copyExportJson()" class="edit-btn-save">
+                        <i class="fa-solid" :class="copied ? 'fa-check' : 'fa-copy'"></i>
+                        <span x-text="copied ? 'Copiado' : 'Copiar JSON'"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Reorder Toast -->
     <div x-show="reorderToast" x-cloak
          x-transition:enter="ease-out duration-300"
@@ -425,6 +500,8 @@ function questionManager() {
         showModal: false,
         showClearModal: false,
         showSettingsModal: false,
+        showExportModal: false,
+        copied: false,
         isEditing: false,
         editingId: null,
         reorderToast: false,
@@ -437,6 +514,30 @@ function questionManager() {
 
         openSettingsModal() {
             this.showSettingsModal = true;
+        },
+
+        openExportModal() {
+            this.copied = false;
+            this.showExportModal = true;
+        },
+
+        async copyExportJson() {
+            const text = this.$refs.exportTextarea ? this.$refs.exportTextarea.value : '';
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                } else if (this.$refs.exportTextarea) {
+                    this.$refs.exportTextarea.select();
+                    document.execCommand('copy');
+                }
+                this.copied = true;
+                setTimeout(() => { this.copied = false; }, 2000);
+            } catch (err) {
+                if (this.$refs.exportTextarea) {
+                    this.$refs.exportTextarea.select();
+                }
+                alert('No se pudo copiar automáticamente. Selecciona el texto y usa Ctrl+C.');
+            }
         },
 
         get formAction() {
@@ -846,5 +947,36 @@ function questionManager() {
     }
     .edit-btn-save--danger { background: #e11d48; box-shadow: 0 4px 12px rgba(225,29,72,0.25); }
     .edit-btn-save--danger:hover { background: #be123c; box-shadow: 0 6px 15px rgba(225,29,72,0.35); }
+
+    .btn-export-json, .btn-import-json {
+        width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+        padding: 0.65rem; border-radius: 0.5rem; font-weight: 700; font-size: 0.85rem;
+        cursor: pointer; transition: all 200ms; text-decoration: none; box-sizing: border-box;
+    }
+    .btn-export-json {
+        background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd; margin-bottom: 0.5rem;
+    }
+    .btn-export-json:hover { background: #e0f2fe; }
+    .btn-import-json {
+        background: #f8fafc; color: #475569; border: 1px solid #e2e8f0;
+    }
+    .btn-import-json:hover { background: #f1f5f9; color: #0f172a; }
+
+    .edit-modal-panel--wide { max-width: 640px; }
+    .export-json-textarea {
+        width: 100%; box-sizing: border-box;
+        font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+        font-size: 0.78rem; line-height: 1.5; color: #1e293b;
+        background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0.75rem;
+        padding: 1rem; resize: vertical; min-height: 280px;
+    }
+    .export-json-textarea:focus {
+        outline: none; border-color: #0ea5e9;
+        box-shadow: 0 0 0 3px rgba(14,165,233,0.15);
+    }
+    .export-modal-footer { flex-wrap: wrap; }
+    .export-download-btn {
+        display: inline-flex; align-items: center; gap: 0.4rem; text-decoration: none;
+    }
 </style>
 {% endblock %}

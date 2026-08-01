@@ -5,10 +5,16 @@
 {% block content %}
 <div class="dash-header">
     <h2 class="dash-title">Mis Encuestas</h2>
-    <a href="{{ url_for('admin.create') }}" class="dash-btn-new">
-        <i class="fa-solid fa-plus"></i>
-        Nueva Encuesta
-    </a>
+    <div class="dash-header__actions">
+        <a href="{{ url_for('admin.import_survey') }}" class="dash-btn-import">
+            <i class="fa-solid fa-file-import"></i>
+            Importar JSON
+        </a>
+        <a href="{{ url_for('admin.create') }}" class="dash-btn-new">
+            <i class="fa-solid fa-plus"></i>
+            Nueva Encuesta
+        </a>
+    </div>
 </div>
 
 {% if surveys %}
@@ -69,11 +75,23 @@
     /* ─── DASHBOARD HEADER ─── */
     .dash-header {
         display: flex; justify-content: space-between; align-items: center;
-        margin-bottom: 2rem;
+        margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;
     }
+    .dash-header__actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
     .dash-title {
         font-size: 1.75rem; font-weight: 800; color: #0f172a;
         letter-spacing: -0.025em;
+    }
+    .dash-btn-import {
+        display: inline-flex; align-items: center; gap: 0.5rem;
+        padding: 0.7rem 1.25rem; background: #f0f9ff; color: #0284c7;
+        font-weight: 700; font-size: 0.9rem; border-radius: 0.6rem;
+        text-decoration: none; border: 1px solid #bae6fd; cursor: pointer;
+        transition: all 250ms;
+    }
+    .dash-btn-import:hover {
+        background: #e0f2fe; transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(14, 165, 233, 0.15);
     }
     .dash-btn-new {
         display: inline-flex; align-items: center; gap: 0.5rem;

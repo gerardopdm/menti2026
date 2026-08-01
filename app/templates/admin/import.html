@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}Importar Encuesta — menti2026{% endblock %}
+
+{% block content %}
+<div class="import-page" x-data="importManager()">
+    <div class="import-nav">
+        <a href="{{ url_for('admin.dashboard') }}" class="import-back">
+            <i class="fa-solid fa-arrow-left"></i>
+            Volver al Panel
+        </a>
+    </div>
+
+    <div class="import-card">
+        <div class="import-card__header">
+            <div class="import-card__icon">
+                <i class="fa-solid fa-file-import"></i>
+            </div>
+            <div>
+                <h1 class="import-card__title">Importar Encuesta</h1>
+                <p class="import-card__subtitle">
+                    Pega un JSON exportado desde menti2026 o sube un archivo <code>.json</code>.
+                </p>
+            </div>
+        </div>
+
+        <form action="{{ url_for('admin.import_survey') }}" method="POST" enctype="multipart/form-data" class="import-form">
+            <div class="import-field">
+                <label class="import-label" for="json_payload">
+                    <i class="fa-solid fa-code"></i>
+                    JSON de la encuesta
+                </label>
+                <textarea
+                    name="json_payload"
+                    id="json_payload"
+                    class="import-textarea"
+                    rows="16"
+                    x-model="jsonText"
+                    placeholder='{"format":"menti2026-survey","version":1,...}'
+                    spellcheck="false"></textarea>
+            </div>
+
+            <div class="import-or">
+                <span>o</span>
+            </div>
+
+            <div class="import-field">
+                <label class="import-label" for="json_file">
+                    <i class="fa-solid fa-upload"></i>
+                    Subir archivo .json
+                </label>
+                <input
+                    type="file"
+                    name="json_file"
+                    id="json_file"
+                    accept=".json,application/json"
+                    class="import-file"
+                    @change="onFileSelected($event)">
+                <p class="import-hint" x-show="fileName" x-cloak>
+                    Archivo seleccionado: <strong x-text="fileName"></strong>
+                </p>
+            </div>
+
+            <div class="import-field">
+                <label class="import-label" for="access_code">
+                    <i class="fa-solid fa-hashtag"></i>
+                    Código de acceso
+                    <span class="import-optional">(opcional)</span>
+                </label>
+                <input
+                    type="text"
+                    name="access_code"
+                    id="access_code"
+                    class="input-field"
+                    pattern="[0-9]*"
+                    inputmode="numeric"
+                    placeholder="Se genera automáticamente si lo dejas vacío">
+            </div>
+
+            <div class="import-actions">
+                <a href="{{ url_for('admin.dashboard') }}" class="import-btn-cancel">Cancelar</a>
+                <button type="submit" class="import-btn-submit" :disabled="!canSubmit">
+                    <i class="fa-solid fa-check"></i>
+                    Importar encuesta
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function importManager() {
+    return {
+        jsonText: '',
+        fileName: '',
+        get canSubmit() {
+            return this.jsonText.trim().length > 0 || this.fileName.length > 0;
+        },
+        onFileSelected(event) {
+            const file = event.target.files && event.target.files[0];
+            this.fileName = file ? file.name : '';
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                this.jsonText = String(reader.result || '');
+            };
+            reader.readAsText(file, 'UTF-8');
+        }
+    }
+}
+</script>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .import-page { max-width: 720px; margin: 0 auto; }
+    .import-nav { margin-bottom: 1.25rem; }
+    .import-back {
+        display: inline-flex; align-items: center; gap: 0.5rem;
+        color: #64748b; text-decoration: none; font-size: 0.875rem; font-weight: 500;
+        transition: color 200ms;
+    }
+    .import-back:hover { color: #0284c7; }
+
+    .import-card {
+        background: white; border: 1px solid #e2e8f0; border-radius: 1rem;
+        box-shadow: 0 10px 15px -3px rgba(0,0,0,0.08); overflow: hidden;
+    }
+    .import-card__header {
+        display: flex; gap: 1rem; align-items: flex-start;
+        padding: 1.5rem 1.75rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0;
+    }
+    .import-card__icon {
+        width: 48px; height: 48px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+        border-radius: 0.75rem; background: linear-gradient(135deg, #0ea5e9, #0284c7);
+        color: white; font-size: 1.15rem;
+    }
+    .import-card__title {
+        font-size: 1.35rem; font-weight: 800; color: #0f172a;
+        letter-spacing: -0.02em; margin-bottom: 0.25rem;
+    }
+    .import-card__subtitle { font-size: 0.875rem; color: #64748b; line-height: 1.45; }
+    .import-card__subtitle code {
+        font-family: 'JetBrains Mono', 'Fira Code', monospace;
+        font-size: 0.8rem; background: #e2e8f0; padding: 0.1rem 0.35rem; border-radius: 0.25rem;
+    }
+
+    .import-form { padding: 1.5rem 1.75rem 1.75rem; }
+    .import-field { margin-bottom: 1.25rem; }
+    .import-label {
+        display: flex; align-items: center; gap: 0.4rem;
+        font-size: 0.85rem; font-weight: 600; color: #334155; margin-bottom: 0.5rem;
+    }
+    .import-label i { color: #0ea5e9; font-size: 0.8rem; }
+    .import-optional { font-weight: 400; color: #94a3b8; font-size: 0.75rem; }
+    .import-textarea {
+        width: 100%; box-sizing: border-box;
+        font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+        font-size: 0.8rem; line-height: 1.5; color: #1e293b;
+        background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0.75rem;
+        padding: 1rem; resize: vertical; min-height: 280px;
+        transition: border-color 200ms, box-shadow 200ms;
+    }
+    .import-textarea:focus {
+        outline: none; border-color: #0ea5e9;
+        box-shadow: 0 0 0 3px rgba(14,165,233,0.15); background: white;
+    }
+    .import-file {
+        width: 100%; padding: 0.75rem; border: 1px dashed #cbd5e1; border-radius: 0.75rem;
+        background: #f8fafc; font-size: 0.85rem; color: #475569;
+    }
+    .import-hint { margin-top: 0.5rem; font-size: 0.8rem; color: #64748b; }
+    .import-or {
+        display: flex; align-items: center; justify-content: center;
+        margin: 0.25rem 0 1rem; color: #94a3b8; font-size: 0.8rem; font-weight: 600;
+        text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    .import-or::before, .import-or::after {
+        content: ''; flex: 1; height: 1px; background: #e2e8f0;
+    }
+    .import-or span { padding: 0 0.75rem; }
+
+    .import-actions {
+        display: flex; justify-content: flex-end; gap: 0.75rem; flex-wrap: wrap;
+        padding-top: 1rem; border-top: 1px solid #e2e8f0; margin-top: 0.5rem;
+    }
+    .import-btn-cancel {
+        padding: 0.6rem 1.25rem; border-radius: 0.5rem; border: 1px solid #e2e8f0;
+        background: white; color: #334155; font-weight: 500; font-size: 0.875rem;
+        text-decoration: none; transition: all 200ms;
+    }
+    .import-btn-cancel:hover { background: #f8fafc; }
+    .import-btn-submit {
+        display: inline-flex; align-items: center; gap: 0.45rem;
+        padding: 0.6rem 1.35rem; border-radius: 0.5rem; border: none;
+        background: linear-gradient(135deg, #0ea5e9, #0284c7); color: white;
+        font-weight: 700; font-size: 0.875rem; cursor: pointer; transition: all 200ms;
+        box-shadow: 0 4px 14px rgba(14,165,233,0.3);
+    }
+    .import-btn-submit:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 18px rgba(14,165,233,0.4);
+    }
+    .import-btn-submit:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+    [x-cloak] { display: none !important; }
+</style>
+{% endblock %}
