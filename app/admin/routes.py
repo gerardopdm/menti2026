@@ -1,6 +1,7 @@
 from flask import render_template, request, redirect, url_for, flash, jsonify, session, current_app, Response as FlaskResponse
 from app.admin import bp
 from app.models.survey import Survey, Question, Response, SurveyImportError
+from app.models.mcp_api_key import McpApiKey
 import json
 import random
 import re
@@ -44,6 +45,83 @@ def logout():
 
 def generate_access_code():
     return ''.join(random.choices(string.digits, k=4))
+
+def _mcp_endpoint_url():
+    return url_for('mcp.mcp_post', _external=True)
+
+
+@bp.route('/mcp-keys')
+def mcp_keys():
+    keys = McpApiKey.list_all()
+    return render_template(
+        'admin/mcp_keys.html',
+        keys=keys,
+        mcp_endpoint_url=_mcp_endpoint_url(),
+    )
+
+
+@bp.route('/mcp-keys/create', methods=['POST'])
+def mcp_keys_create():
+    name = request.form.get('name', '')
+    try:
+        meta, raw_key = McpApiKey.create(name)
+    except ValueError as exc:
+        flash(str(exc))
+        return redirect(url_for('admin.mcp_keys'))
+
+    session['mcp_key_show_once'] = {
+        'raw_key': raw_key,
+        'meta': meta,
+    }
+    return redirect(url_for('admin.mcp_key_created'))
+
+
+@bp.route('/mcp-keys/created')
+def mcp_key_created():
+    payload = session.pop('mcp_key_show_once', None)
+    if not payload:
+        flash('No hay ninguna key recién creada para mostrar.')
+        return redirect(url_for('admin.mcp_keys'))
+
+    endpoint = _mcp_endpoint_url()
+    cursor_example = (
+        '{\n'
+        '  "mcpServers": {\n'
+        '    "menti2026": {\n'
+        '      "url": "' + endpoint + '",\n'
+        '      "headers": {\n'
+        '        "Authorization": "Bearer ' + payload['raw_key'] + '"\n'
+        '      }\n'
+        '    }\n'
+        '  }\n'
+        '}'
+    )
+    return render_template(
+        'admin/mcp_key_created.html',
+        raw_key=payload['raw_key'],
+        key_meta=payload['meta'],
+        mcp_endpoint_url=endpoint,
+        cursor_example=cursor_example,
+    )
+
+
+@bp.route('/mcp-keys/<key_id>/revoke', methods=['POST'])
+def mcp_keys_revoke(key_id):
+    if McpApiKey.revoke(key_id):
+        flash('Key revocada. Ya no podrá autenticarse en el MCP.')
+    else:
+        flash('Key no encontrada.')
+    return redirect(url_for('admin.mcp_keys'))
+
+
+@bp.route('/mcp-keys/<key_id>/delete', methods=['POST'])
+def mcp_keys_delete(key_id):
+    if McpApiKey.delete(key_id):
+        flash('Key eliminada.')
+    else:
+        flash('Key no encontrada.')
+    return redirect(url_for('admin.mcp_keys'))
+
 
 @bp.route('/')
 def dashboard():

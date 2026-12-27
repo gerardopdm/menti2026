@@ -6,6 +6,10 @@
 <div class="dash-header">
     <h2 class="dash-title">Mis Encuestas</h2>
     <div class="dash-header__actions">
+        <a href="{{ url_for('admin.mcp_keys') }}" class="dash-btn-import">
+            <i class="fa-solid fa-key"></i>
+            API keys MCP
+        </a>
         <a href="{{ url_for('admin.import_survey') }}" class="dash-btn-import">
             <i class="fa-solid fa-file-import"></i>
             Importar JSON

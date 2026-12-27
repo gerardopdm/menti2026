@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}API keys MCP - menti2026{% endblock %}
+
+{% block content %}
+<div class="dash-header">
+    <h2 class="dash-title">API keys MCP</h2>
+    <div class="dash-header__actions">
+        <a href="{{ url_for('admin.dashboard') }}" class="dash-btn-import">
+            <i class="fa-solid fa-arrow-left"></i>
+            Volver al panel
+        </a>
+    </div>
+</div>
+
+<p class="mcp-intro">
+    Las keys permiten que agentes de IA se conecten al servidor MCP en
+    <code class="mcp-endpoint">{{ mcp_endpoint_url }}</code>.
+    La clave completa solo se muestra una vez al crearla.
+</p>
+
+<div class="mcp-grid">
+    <section class="mcp-card">
+        <h3 class="mcp-card__title"><i class="fa-solid fa-plus"></i> Nueva API key</h3>
+        <form method="post" action="{{ url_for('admin.mcp_keys_create') }}" class="mcp-form">
+            <label class="mcp-label" for="name">Nombre o etiqueta</label>
+            <input class="mcp-input" type="text" id="name" name="name" required maxlength="255"
+                   placeholder="Ej. Agente Cursor producción">
+            <button type="submit" class="dash-btn-new mcp-submit">
+                Generar key
+            </button>
+        </form>
+    </section>
+
+    <section class="mcp-card mcp-card--wide">
+        <h3 class="mcp-card__title"><i class="fa-solid fa-key"></i> Keys registradas</h3>
+        {% if keys %}
+        <div class="mcp-table-wrap">
+            <table class="mcp-table">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Prefijo</th>
+                        <th>Estado</th>
+                        <th>Creada</th>
+                        <th>Último uso</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for key in keys %}
+                    <tr>
+                        <td>{{ key.name }}</td>
+                        <td><code>{{ key.key_prefix }}…</code></td>
+                        <td>
+                            {% if key.is_active %}
+                            <span class="mcp-status mcp-status--active">Activa</span>
+                            {% else %}
+                            <span class="mcp-status mcp-status--revoked">Revocada</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ key.created_at.strftime('%Y-%m-%d %H:%M') if key.created_at else '—' }}</td>
+                        <td>{{ key.last_used_at.strftime('%Y-%m-%d %H:%M') if key.last_used_at else 'Nunca' }}</td>
+                        <td class="mcp-actions">
+                            {% if key.is_active %}
+                            <form method="post" action="{{ url_for('admin.mcp_keys_revoke', key_id=key.id) }}"
+                                  onsubmit="return confirm('¿Revocar esta key? Los clientes dejarán de autenticarse.');">
+                                <button type="submit" class="mcp-btn mcp-btn--warn">Revocar</button>
+                            </form>
+                            {% endif %}
+                            <form method="post" action="{{ url_for('admin.mcp_keys_delete', key_id=key.id) }}"
+                                  onsubmit="return confirm('¿Eliminar permanentemente esta key?');">
+                                <button type="submit" class="mcp-btn mcp-btn--danger">Eliminar</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="mcp-empty">Aún no hay keys. Crea una para conectar un agente MCP.</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .mcp-intro { color: #475569; margin-bottom: 1.5rem; line-height: 1.6; }
+    .mcp-endpoint { background: #f1f5f9; padding: 0.15rem 0.4rem; border-radius: 0.35rem; font-size: 0.9em; }
+    .mcp-grid { display: grid; gap: 1.5rem; }
+    @media (min-width: 960px) {
+        .mcp-grid { grid-template-columns: 1fr 2fr; align-items: start; }
+        .mcp-card--wide { grid-column: span 1; }
+    }
+    .mcp-card {
+        background: white; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.5rem;
+    }
+    .mcp-card__title { font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem; color: #0f172a; }
+    .mcp-card__title i { color: #0284c7; margin-right: 0.35rem; }
+    .mcp-label { display: block; font-size: 0.8rem; font-weight: 600; color: #64748b; margin-bottom: 0.35rem; }
+    .mcp-input {
+        width: 100%; padding: 0.65rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 0.5rem;
+        margin-bottom: 1rem; font-size: 0.95rem;
+    }
+    .mcp-submit { width: 100%; justify-content: center; }
+    .mcp-table-wrap { overflow-x: auto; }
+    .mcp-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .mcp-table th, .mcp-table td { padding: 0.65rem 0.5rem; text-align: left; border-bottom: 1px solid #e2e8f0; }
+    .mcp-table th { color: #64748b; font-weight: 600; font-size: 0.75rem; text-transform: uppercase; }
+    .mcp-status { font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 999px; }
+    .mcp-status--active { background: #ecfdf5; color: #059669; }
+    .mcp-status--revoked { background: #fef2f2; color: #dc2626; }
+    .mcp-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .mcp-btn {
+        font-size: 0.75rem; padding: 0.35rem 0.6rem; border-radius: 0.4rem; border: 1px solid #e2e8f0;
+        background: #f8fafc; cursor: pointer; font-weight: 600;
+    }
+    .mcp-btn--warn { color: #b45309; border-color: #fde68a; background: #fffbeb; }
+    .mcp-btn--danger { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+    .mcp-empty { color: #94a3b8; padding: 1rem 0; }
+    .dash-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem; }
+    .dash-title { font-size: 1.75rem; font-weight: 800; color: #0f172a; }
+    .dash-header__actions { display: flex; gap: 0.75rem; }
+    .dash-btn-import {
+        display: inline-flex; align-items: center; gap: 0.5rem;
+        padding: 0.7rem 1.25rem; background: #f0f9ff; color: #0284c7;
+        font-weight: 700; font-size: 0.9rem; border-radius: 0.6rem;
+        text-decoration: none; border: 1px solid #bae6fd;
+    }
+    .dash-btn-new {
+        display: inline-flex; align-items: center; gap: 0.5rem;
+        padding: 0.7rem 1.4rem; background: linear-gradient(135deg, #0ea5e9, #0284c7);
+        color: white; font-weight: 700; font-size: 0.9rem; border-radius: 0.6rem;
+        border: none; cursor: pointer;
+    }
+</style>
+{% endblock %}
