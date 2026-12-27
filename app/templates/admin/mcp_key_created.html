@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}API key creada - menti2026{% endblock %}
+
+{% block content %}
+<div class="created-wrap">
+    <div class="created-icon"><i class="fa-solid fa-circle-check"></i></div>
+    <h2 class="created-title">API key creada</h2>
+    <p class="created-warn">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        Copia y guarda esta clave ahora. <strong>No se volverá a mostrar.</strong>
+    </p>
+
+    <div class="created-box">
+        <span class="created-label">Nombre</span>
+        <p class="created-name">{{ key_meta.name }}</p>
+        <span class="created-label">API key</span>
+        <div class="created-key-row">
+            <code id="full-key" class="created-key">{{ raw_key }}</code>
+            <button type="button" class="copy-btn" id="copy-key">
+                <i class="fa-regular fa-copy"></i> Copiar
+            </button>
+        </div>
+    </div>
+
+    <h3 class="created-sub">Conexión MCP</h3>
+    <ul class="created-list">
+        <li><strong>Endpoint:</strong> <code>{{ mcp_endpoint_url }}</code></li>
+        <li><strong>Transporte:</strong> HTTP (Streamable HTTP, POST JSON-RPC)</li>
+        <li><strong>Autenticación:</strong> <code>Authorization: Bearer &lt;tu-key&gt;</code> o <code>X-API-Key</code></li>
+    </ul>
+
+    <pre class="created-example">{{ cursor_example }}</pre>
+
+    <a href="{{ url_for('admin.mcp_keys') }}" class="dash-link">Ir al listado de keys</a>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .created-wrap { max-width: 42rem; margin: 0 auto; text-align: center; }
+    .created-icon { font-size: 3rem; color: #10b981; margin-bottom: 1rem; }
+    .created-title { font-size: 1.75rem; font-weight: 800; margin-bottom: 0.75rem; }
+    .created-warn {
+        background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412;
+        padding: 0.75rem 1rem; border-radius: 0.5rem; margin-bottom: 1.5rem; font-size: 0.9rem;
+    }
+    .created-box {
+        text-align: left; background: white; border: 1px solid #e2e8f0;
+        border-radius: 0.75rem; padding: 1.25rem; margin-bottom: 1.5rem;
+    }
+    .created-label { font-size: 0.72rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; }
+    .created-name { font-size: 1.1rem; font-weight: 600; margin: 0.25rem 0 1rem; }
+    .created-key-row { display: flex; gap: 0.5rem; align-items: stretch; margin-top: 0.35rem; flex-wrap: wrap; }
+    .created-key {
+        flex: 1; word-break: break-all; background: #0f172a; color: #e2e8f0;
+        padding: 0.75rem; border-radius: 0.5rem; font-size: 0.85rem; text-align: left;
+    }
+    .copy-btn {
+        padding: 0.65rem 1rem; background: #0284c7; color: white; border: none;
+        border-radius: 0.5rem; font-weight: 600; cursor: pointer;
+    }
+    .created-sub { text-align: left; font-size: 1rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .created-list { text-align: left; color: #475569; margin-bottom: 1rem; line-height: 1.7; }
+    .created-example {
+        text-align: left; background: #f8fafc; border: 1px solid #e2e8f0;
+        border-radius: 0.5rem; padding: 1rem; font-size: 0.8rem; overflow-x: auto;
+        margin-bottom: 1.5rem;
+    }
+    .dash-link {
+        display: inline-block; color: #0284c7; font-weight: 700; text-decoration: none;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('copy-key').addEventListener('click', async () => {
+    const text = document.getElementById('full-key').textContent;
+    try {
+        await navigator.clipboard.writeText(text);
+        alert('Key copiada al portapapeles');
+    } catch (e) {
+        prompt('Copia manualmente:', text);
+    }
+});
+</script>
+{% endblock %}
